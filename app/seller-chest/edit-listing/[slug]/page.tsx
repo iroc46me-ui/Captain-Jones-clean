@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { FormEvent, useEffect, useState } from "react";
+import { ListingPhotos, useListingPhotos } from "../../../components/ListingPhotos";
 
 type ListingForm = {
   title: string;
@@ -12,11 +13,6 @@ type ListingForm = {
   seller: string;
   description: string;
   shipping: string;
-};
-type ListingPhoto = {
-  id: string;
-  url: string;
-  file?: File;
 };
 export default function EditListingPage() {
   const params = useParams<{ slug: string }>();
@@ -36,9 +32,8 @@ export default function EditListingPage() {
 
   const [loading, setLoading] = useState(true);
   const [message, setMessage] = useState("");
-  const [saving, setSaving] = useState(false);
-  const [photos, setPhotos] = useState<ListingPhoto[]>([]);
-const [photosChanged, setPhotosChanged] = useState(false);
+  const photoManager = useListingPhotos();
+  const [loaded, setLoaded] = useState(false);
 
   useEffect(() => { 
     async function loadListing() {
@@ -61,17 +56,11 @@ const [photosChanged, setPhotosChanged] = useState(false);
         }
 
         const item = data.listing;
-        setPhotos(
-  [item.imageUrl, ...(item.imageUrls || [])]
-    .filter(
-      (url): url is string =>
-        typeof url === "string" && url.length > 0
-    )
-    .map((url, index) => ({
-      id: `saved-${index}`,
-      url,
-    }))
-);
+        photoManager.load(
+          [item.imageUrl, ...(item.imageUrls || [])].filter(
+            (url): url is string => typeof url === "string" && url.length > 0
+          )
+        );
 
         setListing({
           title: item.title,
@@ -82,6 +71,7 @@ const [photosChanged, setPhotosChanged] = useState(false);
           description: item.description,
           shipping: item.shipping || "Buyer Pays Shipping",
         });
+        setLoaded(true);
       } catch {
         setMessage("The listing could not be loaded.");
       } finally {
@@ -106,7 +96,7 @@ const [photosChanged, setPhotosChanged] = useState(false);
     event: FormEvent<HTMLFormElement>
   ) {
     event.preventDefault();
-    if (saving) return;
+    if (!loaded || photoManager.busy) return;
 
     const cleanTitle = listing.title.trim();
     const cleanPrice = listing.price.trim();
@@ -118,78 +108,39 @@ const [photosChanged, setPhotosChanged] = useState(false);
       );
       return;
     }
-const totalPhotos = photos.length;
-
-if (totalPhotos < 1 || totalPhotos > 6) {
-  setMessage("A listing must have between one and six photographs.");
-  return;
-}
-    setSaving(true);
-setMessage("");
-
-try {
-  const newPhotos = photos.filter((photo) => photo.file);
-const uploadedPhotoUrls = new Map<string, string>();
-
-  for (let index = 0; index < newPhotos.length; index++) {
-    setMessage(
-      `Uploading photograph ${index + 1} of ${newPhotos.length}...`
-    );
-
-    const formData = new FormData();
-    formData.append("file", newPhotos[index].file!);
-
-    const uploadResponse = await fetch("/api/upload", {
-      method: "POST",
-      body: formData,
-    });
-
-    const uploadData = await uploadResponse.json();
-
-    if (
-      !uploadResponse.ok ||
-      !uploadData.success ||
-      !uploadData.url
-    ) {
-      setMessage(
-        uploadData.error ||
-          `Photograph ${index + 1} could not be uploaded.`
-      );
+    const totalPhotos = photoManager.photos.length;
+    if (totalPhotos < 1 || totalPhotos > 6) {
+      setMessage("A listing must have between one and six photographs.");
       return;
     }
 
-    uploadedPhotoUrls.set(newPhotos[index].id, uploadData.url);
-  }
+    if (!photoManager.begin()) return;
+    let saved = false;
+    try {
+      setMessage("Preparing treasure photos...");
+      const finalPhotos = await photoManager.uploadAll();
+      if (!finalPhotos) {
+        setMessage("Some photos need attention. Retry or remove those photos before saving. Successful uploads are retained.");
+        return;
+      }
+      setMessage("Saving changes...");
 
-  const finalPhotos = photos.map(
-  (photo) => uploadedPhotoUrls.get(photo.id) ?? photo.url
-);
-
-  if (finalPhotos.length === 0 || finalPhotos.length > 6) {
-    setMessage("A listing must have between one and six photographs.");
-    return;
-  }
-
-  const response = await fetch("/api/listings", {
-    method: "PATCH",
-        headers: {
-          "Content-Type": "application/json",
-        },
+      const response = await fetch("/api/listings", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-  slug,
-  title: cleanTitle,
-  price: cleanPrice,
-  category: listing.category,
-  condition: listing.condition,
-  description: cleanDescription,
-  shipping: listing.shipping,
-  ...(photosChanged
-  ? {
-      imageUrl: finalPhotos[0],
-      imageUrls: finalPhotos.slice(1),
-    }
-  : {}),
-}),
+          slug,
+          title: cleanTitle,
+          price: cleanPrice,
+          category: listing.category,
+          condition: listing.condition,
+          description: cleanDescription,
+          shipping: listing.shipping,
+          ...(photoManager.changed ? {
+            imageUrl: finalPhotos[0],
+            imageUrls: finalPhotos.slice(1),
+          } : {}),
+        }),
       });
 
       const data = await response.json();
@@ -201,12 +152,13 @@ const uploadedPhotoUrls = new Map<string, string>();
         return;
       }
 
+      saved = true;
       router.push("/seller-chest");
       router.refresh();
     } catch {
-      setMessage("The listing could not be updated.");
+      setMessage(saved ? "Changes saved. Return to Seller Chest to view the listing." : "The listing could not be updated. Successful photo uploads are retained.");
     } finally {
-      setSaving(false);
+      if (!saved) photoManager.end();
     }
   }
 
@@ -248,7 +200,7 @@ const uploadedPhotoUrls = new Map<string, string>();
 
       <form
         onSubmit={saveChanges}
-        className="mx-auto grid max-w-6xl gap-6 px-6 py-8 sm:px-10 lg:grid-cols-[1fr_0.75fr] lg:px-16"
+        className="mx-auto grid max-w-6xl gap-6 px-6 py-8 sm:px-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,0.75fr)] lg:px-16"
       >
         <section className="rounded-3xl border border-cyan-300/20 bg-white/[0.04] p-6">
           <p className="text-xs font-semibold uppercase tracking-[0.24em] text-cyan-300">
@@ -262,6 +214,7 @@ const uploadedPhotoUrls = new Map<string, string>();
               </span>
 
               <input
+                disabled={photoManager.busy}
                 value={listing.title}
                 onChange={(event) =>
                   updateField("title", event.target.value)
@@ -277,6 +230,7 @@ const uploadedPhotoUrls = new Map<string, string>();
                 </span>
 
                 <input
+                disabled={photoManager.busy}
                   value={listing.price}
                   onChange={(event) =>
                     updateField("price", event.target.value)
@@ -292,6 +246,7 @@ const uploadedPhotoUrls = new Map<string, string>();
                 </span>
 
                 <input
+                disabled={photoManager.busy}
                   value={listing.seller}
                   readOnly
                   className="mt-2 w-full rounded-2xl border border-white/10 bg-slate-900/60 px-4 py-3 text-stone-400"
@@ -306,6 +261,7 @@ const uploadedPhotoUrls = new Map<string, string>();
                 </span>
 
                 <select
+                  disabled={photoManager.busy}
                   value={listing.category}
                   onChange={(event) =>
                     updateField("category", event.target.value)
@@ -330,6 +286,7 @@ const uploadedPhotoUrls = new Map<string, string>();
                 </span>
 
                 <select
+                  disabled={photoManager.busy}
                   value={listing.condition}
                   onChange={(event) =>
                     updateField("condition", event.target.value)
@@ -351,6 +308,7 @@ const uploadedPhotoUrls = new Map<string, string>();
               </span>
 
               <textarea
+                disabled={photoManager.busy}
                 value={listing.description}
                 onChange={(event) =>
                   updateField(
@@ -365,112 +323,8 @@ const uploadedPhotoUrls = new Map<string, string>();
           </div>
         </section>
 
-        <aside className="space-y-6">
-          <section className="rounded-3xl border border-amber-300/20 bg-gradient-to-b from-amber-300/10 to-transparent p-6">
-            <p className="text-xs font-semibold uppercase tracking-[0.24em] text-amber-300">
-              Treasure Images
-            </p>
-
-            <div className="mt-5 flex min-h-[190px] items-center justify-center rounded-2xl border border-dashed border-white/20 bg-slate-950/50 px-6 text-center">
-              <div className="mt-5">
-  {photos.length > 0 ? (
-    <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-      {photos.map((photo, index) => (
-        <div
-          key={photo.id}
-          className="overflow-hidden rounded-xl border border-white/20 bg-slate-950/50"
-        >
-          <img
-            src={photo.url}
-            alt={`Treasure photograph ${index + 1}`}
-            className="aspect-square w-full object-cover"
-          />
-          <p className="px-2 py-2 text-center text-xs text-stone-300">
-            {index === 0 ? "Main Photo" : `Photo ${index + 1}`}
-          </p>
-          <button
-  type="button"
-  disabled={index === 0}
-  onClick={() => {
-    setPhotos((current) => {
-      const updated = [...current];
-      [updated[index - 1], updated[index]] = [
-        updated[index],
-        updated[index - 1],
-      ];
-      return updated;
-    });
-    setPhotosChanged(true);
-  }}
-  className="mb-2 w-full rounded-lg border border-amber-300/30 px-3 py-2 text-sm font-semibold text-amber-200 hover:bg-amber-300/10 disabled:cursor-not-allowed disabled:opacity-30"
->
-  {index === 0 ? "Main Photo" : "Move Left"}
-</button>
-          <button
-  type="button"
-  disabled={photos.length <= 1}
-  onClick={() => {
-  if (photo.file) {
-    URL.revokeObjectURL(photo.url);
-  }
-
-  setPhotos((current) =>
-    current.filter((_, photoIndex) => photoIndex !== index)
-  );
-
-  setPhotosChanged(true);
-}}
-  className="mb-3 w-full rounded-lg border border-red-400/30 px-3 py-2 text-sm font-semibold text-red-200 hover:bg-red-400/10 disabled:cursor-not-allowed disabled:opacity-30"
->
-  Remove Photo
-</button>
-        </div>
-      ))}
-    </div>
-  ) : (
-    <p className="rounded-xl border border-dashed border-white/20 p-6 text-center text-sm text-stone-400">
-      No photographs are attached to this listing.
-    </p>
-  )}
-  <p className="mt-4 text-xs text-stone-400">
-    Up to six photographs per listing.
-  </p>
-  <label className="mt-4 block text-sm font-semibold text-amber-200">
-  Add Replacement Photos
-  <input
-    type="file"
-    accept="image/*"
-    multiple
-    disabled={photos.length >= 6}
-    onChange={(event) => {
-      const selected = Array.from(event.target.files || []);
-      const available = 6 - photos.length;
-
-      if (selected.length > available) {
-        setMessage(`You can add only ${available} more photograph(s).`);
-        event.target.value = "";
-        return;
-      }
-
-      setPhotos((current) => [
-  ...current,
-  ...selected.map((file) => ({
-    id: crypto.randomUUID(),
-    url: URL.createObjectURL(file),
-    file,
-  })),
-]);
-setPhotosChanged(true);
-      setMessage("");
-      event.target.value = "";
-    }}
-    className="mt-2 block w-full text-sm text-stone-300"
-  />
-</label>
-
-</div>
-            </div>
-          </section>
+        <aside className="min-w-0 space-y-6">
+          {loaded && <ListingPhotos manager={photoManager} />}
 
           <section className="rounded-3xl border border-cyan-300/20 bg-white/[0.04] p-6">
             <p className="text-xs font-semibold uppercase tracking-[0.24em] text-cyan-300">
@@ -488,6 +342,7 @@ setPhotosChanged(true);
                   className="flex cursor-pointer items-center gap-3 rounded-2xl border border-white/10 bg-slate-950/40 px-4 py-3"
                 >
                   <input
+                    disabled={photoManager.busy}
                     type="radio"
                     name="shipping"
                     checked={listing.shipping === option}
@@ -513,10 +368,10 @@ setPhotosChanged(true);
 
           <button
             type="submit"
-            disabled={saving}
+            disabled={!loaded || photoManager.busy}
             className="w-full rounded-full bg-amber-300 px-6 py-3 font-bold text-slate-950 transition hover:-translate-y-0.5 hover:bg-amber-200 disabled:cursor-not-allowed disabled:opacity-60"
           >
-            {saving ? "Saving Changes..." : "Save Changes"}
+            {photoManager.busy ? "Please wait…" : "Save Changes"}
           </button>
 
           <Link

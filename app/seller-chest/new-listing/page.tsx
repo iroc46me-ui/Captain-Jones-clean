@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { FormEvent, useState } from "react";
+import { ListingPhotos, useListingPhotos } from "../../components/ListingPhotos";
 
 type ListingDraft = {
   title: string;
@@ -24,15 +25,13 @@ const EMPTY_LISTING: ListingDraft = {
   shipping: "Buyer Pays Shipping",
 };
 
-const STORAGE_KEY = "davey-jones-published-listings";
 const DRAFT_KEY = "davey-jones-listing-draft";
 
 export default function NewListingPage() {
   const router = useRouter();
   const [listing, setListing] = useState<ListingDraft>(EMPTY_LISTING);
   const [message, setMessage] = useState("");
-  const [imageFiles, setImageFiles] = useState<File[]>([]);
-const [imagePreviews, setImagePreviews] = useState<string[]>([]);
+  const photoManager = useListingPhotos();
 
   function updateField(
     field: keyof ListingDraft,
@@ -66,115 +65,70 @@ const [imagePreviews, setImagePreviews] = useState<string[]>([]);
   }
 
   async function publishListing(event: FormEvent<HTMLFormElement>) {
-  event.preventDefault();
+    event.preventDefault();
 
-  const cleanTitle = listing.title.trim();
-  const cleanSeller = listing.seller.trim();
-  const cleanDescription = listing.description.trim();
-  const cleanPrice = listing.price.trim();
+    const cleanTitle = listing.title.trim();
+    const cleanSeller = listing.seller.trim();
+    const cleanDescription = listing.description.trim();
+    const cleanPrice = listing.price.trim();
 
-  if (
-    !cleanTitle ||
-    !cleanSeller ||
-    !cleanDescription ||
-    !cleanPrice
-  ) {
-    setMessage(
-      "Please complete the title, price, seller and description."
-    );
-    return;
-  }
-
-  const slug = cleanTitle
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-|-$/g, "");
-
-  try {
-        let imageUrl: string | null = null;
-    const imageUrls: string[] = [];
-
-    for (let index = 0; index < imageFiles.length; index++) {
-      setMessage(
-        `Uploading treasure photo ${index + 1} of ${imageFiles.length}...`
-      );
-
-      const formData = new FormData();
-      formData.append("file", imageFiles[index]);
-
-      const uploadResponse = await fetch("/api/upload", {
-        method: "POST",
-        body: formData,
-      });
-
-      if (!uploadResponse.ok) {
-        setMessage(`Photo ${index + 1} could not be uploaded.`);
-        return;
-      }
-
-      const uploadData = await uploadResponse.json();
-
-      if (!uploadData.success || !uploadData.url) {
-        setMessage(
-          uploadData.error || `Photo ${index + 1} could not be uploaded.`
-        );
-        return;
-      }
-
-      if (index === 0) {
-        imageUrl = uploadData.url;
-      } else {
-        imageUrls.push(uploadData.url);
-      }
-    }
-
-    setMessage("Publishing treasure...");
-
-    const publishedListing = {
-      ...listing,
-      title: cleanTitle,
-      seller: cleanSeller,
-      description: cleanDescription,
-      price: cleanPrice.startsWith("$")
-        ? cleanPrice
-        : `$${cleanPrice}`,
-      slug,
-      imageUrl,
-      imageUrls,
-      status: "Active",
-      createdAt: new Date().toISOString(),
-    };
-
-    const response = await fetch("/api/listings", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify(publishedListing),
-    });
-
-    const data = await response.json();
-
-    if (!response.ok) {
-      setMessage(
-        data.error || "The listing could not be published."
-      );
+    if (!cleanTitle || !cleanSeller || !cleanDescription || !cleanPrice) {
+      setMessage("Please complete the title, price, seller and description.");
       return;
     }
 
-    localStorage.setItem(
-      "davey-jones-last-published-listing",
-      JSON.stringify(publishedListing)
-    );
+    const slug = cleanTitle.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+    if (!photoManager.begin()) return;
+    let published = false;
+    try {
+      setMessage("Preparing treasure photos...");
+      const urls = await photoManager.uploadAll();
+      if (!urls) {
+        setMessage("Some photos need attention. Retry or remove those photos before publishing. Successful uploads are retained.");
+        return;
+      }
 
-    localStorage.removeItem(DRAFT_KEY);
+      setMessage("Publishing treasure...");
+      const publishedListing = {
+        ...listing,
+        title: cleanTitle,
+        seller: cleanSeller,
+        description: cleanDescription,
+        price: cleanPrice.startsWith("$") ? cleanPrice : `$${cleanPrice}`,
+        slug,
+        imageUrl: urls[0] ?? null,
+        imageUrls: urls.slice(1),
+        status: "Active",
+        createdAt: new Date().toISOString(),
+      };
 
-    router.push("/seller-chest/listing-published");
-  } catch (error) {
-    console.error("Unable to publish listing:", error);
-    setMessage("The listing could not be published.");
+      const response = await fetch("/api/listings", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(publishedListing),
+      });
+      const data = await response.json();
+      if (!response.ok || !data.success) {
+        setMessage(data.error || "The listing could not be published.");
+        return;
+      }
+
+      published = true;
+      try {
+        localStorage.setItem("davey-jones-last-published-listing", JSON.stringify(publishedListing));
+        localStorage.removeItem(DRAFT_KEY);
+      } catch {
+        // A browser storage failure cannot undo the successful server publication.
+      }
+      setMessage("Listing published successfully.");
+      router.push("/seller-chest/listing-published");
+    } catch (error) {
+      console.error("Unable to publish listing:", error);
+      setMessage(published ? "Listing published. Return to Seller Chest to view it." : "The listing could not be published. Successful photo uploads are retained.");
+    } finally {
+      if (!published) photoManager.end();
+    }
   }
-}
 
   return (
     <main className="min-h-screen bg-[#071116] text-stone-100">
@@ -206,7 +160,7 @@ const [imagePreviews, setImagePreviews] = useState<string[]>([]);
 
       <form
         onSubmit={publishListing}
-        className="mx-auto grid max-w-6xl gap-6 px-6 py-8 sm:px-10 lg:grid-cols-[1fr_0.75fr] lg:px-16"
+        className="mx-auto grid max-w-6xl gap-6 px-6 py-8 sm:px-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,0.75fr)] lg:px-16"
       >
         <section className="rounded-3xl border border-cyan-300/20 bg-white/[0.04] p-6">
           <p className="text-xs font-semibold uppercase tracking-[0.24em] text-cyan-300">
@@ -220,6 +174,7 @@ const [imagePreviews, setImagePreviews] = useState<string[]>([]);
               </span>
 
               <input
+                disabled={photoManager.busy}
                 value={listing.title}
                 onChange={(event) =>
                   updateField("title", event.target.value)
@@ -236,6 +191,7 @@ const [imagePreviews, setImagePreviews] = useState<string[]>([]);
                 </span>
 
                 <input
+                disabled={photoManager.busy}
                   value={listing.price}
                   onChange={(event) =>
                     updateField("price", event.target.value)
@@ -252,6 +208,7 @@ const [imagePreviews, setImagePreviews] = useState<string[]>([]);
                 </span>
 
                 <input
+                disabled={photoManager.busy}
                   value={listing.seller}
                   onChange={(event) =>
                     updateField("seller", event.target.value)
@@ -269,6 +226,7 @@ const [imagePreviews, setImagePreviews] = useState<string[]>([]);
                 </span>
 
                 <select
+                  disabled={photoManager.busy}
                   value={listing.category}
                   onChange={(event) =>
                     updateField("category", event.target.value)
@@ -293,6 +251,7 @@ const [imagePreviews, setImagePreviews] = useState<string[]>([]);
                 </span>
 
                 <select
+                  disabled={photoManager.busy}
                   value={listing.condition}
                   onChange={(event) =>
                     updateField("condition", event.target.value)
@@ -314,6 +273,7 @@ const [imagePreviews, setImagePreviews] = useState<string[]>([]);
               </span>
 
               <textarea
+                disabled={photoManager.busy}
                 value={listing.description}
                 onChange={(event) =>
                   updateField("description", event.target.value)
@@ -326,99 +286,8 @@ const [imagePreviews, setImagePreviews] = useState<string[]>([]);
           </div>
         </section>
 
-        <aside className="space-y-6">
-          <section className="rounded-3xl border border-amber-300/20 bg-gradient-to-b from-amber-300/10 to-transparent p-6">
-  <p className="text-xs font-semibold uppercase tracking-[0.24em] text-amber-300">
-    Treasure Images
-  </p>
-
-  <div className="mt-5 rounded-2xl border border-dashed border-white/20 bg-slate-950/50 p-5">
-    {imagePreviews.length > 0 ? (
-  <img
-    src={imagePreviews[0]}
-        alt="Treasure preview"
-        className="mb-4 h-56 w-full rounded-xl object-cover"
-      />
-    ) : (
-      <div className="mb-4 flex h-48 items-center justify-center rounded-xl bg-slate-900/70 text-center text-stone-500">
-        Your treasure photo will appear here.
-      </div>
-    )}
-    {imagePreviews.length > 0 && (
-      <div className="mb-4 grid grid-cols-3 gap-3">
-        {imagePreviews.map((preview, index) => (
-          <div key={preview} className="relative">
-            <img
-              src={preview}
-              alt={`Treasure photo ${index + 1}`}
-              className="h-24 w-full rounded-lg object-cover"
-            />
-            <button
-              type="button"
-              onClick={() => {
-                URL.revokeObjectURL(preview);
-                setImageFiles((current) =>
-                  current.filter((_, i) => i !== index)
-                );
-                setImagePreviews((current) =>
-                  current.filter((_, i) => i !== index)
-                );
-              }}
-              className="absolute right-1 top-1 rounded-full bg-red-700 px-2 py-1 text-xs font-bold text-white"
-              aria-label={`Remove photo ${index + 1}`}
-            >
-              ×
-            </button>
-            <p className="mt-1 text-center text-xs text-stone-400">
-              {index === 0 ? "Main photo" : `Photo ${index + 1}`}
-            </p>
-          </div>
-        ))}
-      </div>
-    )}
-    <label className="block">
-      <span className="mb-2 block text-sm font-semibold text-stone-300">
-        Choose a photo
-      </span>
-
-      <input
-        type="file"
-        accept="image/jpeg,image/png,image/webp"
-        multiple
-onChange={(event) => {
-  const selectedFiles = Array.from(event.target.files || []);
-    const MAX_IMAGE_SIZE = 4 * 1024 * 1024;
-
-  if (selectedFiles.some((file) => file.size > MAX_IMAGE_SIZE)) {
-    setMessage("Each treasure photo must be smaller than 4 MB.");
-    event.target.value = "";
-    return;
-  }
-
-  if (selectedFiles.length + imageFiles.length > 6) {
-    setMessage("You may select up to six treasure photos.");
-    event.target.value = "";
-    return;
-  }
-
-  setImageFiles((current) => [...current, ...selectedFiles]);
-  setImagePreviews((current) => [
-    ...current,
-    ...selectedFiles.map((file) => URL.createObjectURL(file)),
-  ]);
-
-  event.target.value = "";
-}}
-        className="block w-full text-sm text-stone-300 file:mr-4 file:rounded-full file:border-0 file:bg-amber-300 file:px-4 file:py-2 file:font-bold file:text-slate-950 hover:file:bg-amber-200"
-      />
-    </label>
-
-    <p className="mt-3 text-xs leading-5 text-stone-500">
-            JPG, PNG or WebP. Upload up to six photos per listing.
-      The first photo will be your main listing image.
-    </p>
-  </div>
-</section>
+        <aside className="min-w-0 space-y-6">
+          <ListingPhotos manager={photoManager} />
 
           <section className="rounded-3xl border border-cyan-300/20 bg-white/[0.04] p-6">
             <p className="text-xs font-semibold uppercase tracking-[0.24em] text-cyan-300">
@@ -436,6 +305,7 @@ onChange={(event) => {
                   className="flex cursor-pointer items-center gap-3 rounded-2xl border border-white/10 bg-slate-950/40 px-4 py-3"
                 >
                   <input
+                    disabled={photoManager.busy}
                     type="radio"
                     name="shipping"
                     checked={listing.shipping === option}
@@ -461,6 +331,7 @@ onChange={(event) => {
             <button
               type="button"
               onClick={saveDraft}
+              disabled={photoManager.busy}
               className="rounded-full border border-white/20 px-6 py-3 font-bold transition hover:bg-white/10"
             >
               Save Draft
@@ -469,6 +340,7 @@ onChange={(event) => {
             <button
               type="button"
               onClick={loadDraft}
+              disabled={photoManager.busy}
               className="rounded-full border border-cyan-300/30 bg-cyan-300/10 px-6 py-3 font-bold text-cyan-100 transition hover:bg-cyan-300/20"
             >
               Restore Draft
@@ -476,9 +348,10 @@ onChange={(event) => {
 
             <button
               type="submit"
-              className="rounded-full bg-amber-300 px-6 py-3 font-bold text-slate-950 transition hover:-translate-y-0.5 hover:bg-amber-200 sm:col-span-2 lg:col-span-1"
+              disabled={photoManager.busy}
+              className="rounded-full bg-amber-300 px-6 py-3 font-bold text-slate-950 transition hover:-translate-y-0.5 hover:bg-amber-200 disabled:cursor-not-allowed disabled:opacity-60 sm:col-span-2 lg:col-span-1"
             >
-              Publish Listing
+              {photoManager.busy ? "Please wait…" : "Publish Listing"}
             </button>
           </div>
         </aside>
