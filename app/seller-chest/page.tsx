@@ -37,6 +37,7 @@ type SellerOrder = {
 export default function SellerChestPage() {
     const [listings, setListings] = useState<DatabaseListing[]>([]);
     const [sellerName, setSellerName] = useState("Loading seller...");
+    const [sellerFee, setSellerFee] = useState<{ feePercent: number; foundingCrewJoinedAt: string | null; foundingFeeStartsAt: string | null; foundingFeeEndsAt: string | null } | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
   const [harborMessageCount, setHarborMessageCount] = useState(0);
@@ -79,6 +80,7 @@ if (!accountResponse.ok || !accountData.success) {
 }
 
 setSellerName(accountData.seller?.name || "No seller profile");
+setSellerFee(accountData.seller ?? null);
           } catch (error) {
         setLoadError(
           error instanceof Error
@@ -345,6 +347,15 @@ async function markOrderShipped(orderId: string) {
             <p className="mt-2 text-sm text-cyan-200">
               Seller: {sellerName}
             </p>
+            {sellerFee && (
+              <div className="mt-3 max-w-lg space-y-1 text-sm text-amber-100">
+                {sellerFee.foundingCrewJoinedAt && <p className="font-bold">Founding Crew Member</p>}
+                <p>Current Harbor selling fee: {sellerFee.feePercent}%</p>
+                {sellerFee.foundingCrewJoinedAt && !sellerFee.foundingFeeStartsAt && <p>Your three-month promotion begins at official launch.</p>}
+                {sellerFee.foundingFeeEndsAt && sellerFee.feePercent === 3 && <p>Promotional fee ends {new Date(sellerFee.foundingFeeEndsAt).toLocaleDateString("en-US", { timeZone: "UTC" })} (UTC).</p>}
+              </div>
+            )}
+
           </div>
 
           <Link

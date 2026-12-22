@@ -1,8 +1,8 @@
 "use client";
 
-import { Show, UserButton } from "@clerk/nextjs";
+import { Show, UserButton, useAuth } from "@clerk/nextjs";
 import CaptainsLog from "./components/CaptainsJournal";
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import MarketplacePreview from "./components/MarketplacePreview";
 import { motion } from "framer-motion";
 import HarborDivider from "./components/HarborDivider";
@@ -1260,26 +1260,51 @@ function IdentityAndBuild() {
 }
 
 function SellerInviteForm() {
-  function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
+  const { isLoaded, isSignedIn, userId } = useAuth();
+  const [application, setApplication] = useState<{ sellerId?: string | null; status?: string | null } | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [saving, setSaving] = useState(false);
+  const submitLock = useRef(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    setApplication(null);
+    setError("");
+    setLoading(true);
+    if (isLoaded && isSignedIn) {
+      fetch("/api/seller-applications", { cache: "no-store" })
+        .then(async response => {
+          const data = await response.json();
+          if (!response.ok) throw new Error(data.error || "Could not load application.");
+          if (!cancelled) setApplication(data.application);
+        })
+        .catch(() => { if (!cancelled) setError("Could not load your application. Refresh to try again."); })
+        .finally(() => { if (!cancelled) setLoading(false); });
+    } else if (isLoaded) setLoading(false);
+    return () => { cancelled = true; };
+  }, [isLoaded, isSignedIn, userId]);
+
+  async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-
-    const formData = new FormData(event.currentTarget);
-
-    const application = {
-      sellerName: String(formData.get("sellerName") || ""),
-      email: String(formData.get("email") || ""),
-      primaryItems: String(formData.get("primaryItems") || ""),
-      website: String(formData.get("website") || ""),
-      story: String(formData.get("story") || ""),
-      submittedAt: new Date().toISOString(),
-    };
-
-    localStorage.setItem(
-      "davey-jones-seller-application",
-      JSON.stringify(application)
-    );
-
-    window.location.href = "/seller-chest";
+    if (submitLock.current) return;
+    submitLock.current = true;
+    setSaving(true);
+    setError("");
+    try {
+      const body = Object.fromEntries(new FormData(event.currentTarget));
+      const response = await fetch("/api/seller-applications", {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body)
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Could not submit application.");
+      setApplication({ status: "PENDING" });
+    } catch (error) {
+      setError(error instanceof Error ? error.message : "Could not submit application.");
+    } finally {
+      submitLock.current = false;
+      setSaving(false);
+    }
   }
 
   return (
@@ -1301,39 +1326,51 @@ function SellerInviteForm() {
           trust, atmosphere, quality listings, and discovery culture.
         </p>
 
+        {error && <p role="alert" className="mt-5 text-rose-300">{error}</p>}
+        {!isLoaded || loading ? <p className="mt-6">Loading...</p> :
+          !isSignedIn ? (
+            <div className="mt-6 flex flex-wrap gap-3">
+              <a className="rounded-full bg-amber-300 px-6 py-3 font-bold text-slate-950" href="/sign-up?redirect_url=%2F%23join">Create an account</a>
+              <a className="rounded-full border border-amber-300 px-6 py-3 font-bold" href="/sign-in?redirect_url=%2F%23join">Sign in</a>
+            </div>
+          ) : application?.sellerId ? (
+            <a className="mt-6 inline-block rounded-full bg-amber-300 px-6 py-3 font-bold text-slate-950" href="/seller-chest">Open Seller Chest</a>
+          ) : application?.status ? (
+            <p className="mt-6 rounded-xl border border-amber-300/40 p-4 text-amber-100" role="status">
+              {application.status === "PENDING" ? "Your application is awaiting manual review." : application.status === "REJECTED" ? "Your application was not approved. Contact the Harbor if you have questions." : "Your application has been reviewed. Refresh to check your account."}
+            </p>
+          ) : error && error.includes("Refresh to try again") ? null : (
         <form onSubmit={handleSubmit} className="mt-8">
           <div className="grid gap-4 md:grid-cols-2">
             <input
               name="sellerName"
+              maxLength={100}
               required
               placeholder="Full name or seller name"
-              className="rounded-2xl border border-white/10 bg-slate-950 px-5 py-4 text-white outline-none transition focus:border-amber-300"
+              className="min-w-0 rounded-2xl border border-white/10 bg-slate-950 px-5 py-4 text-white outline-none transition focus:border-amber-300"
             />
 
-            <input
-              name="email"
-              type="email"
-              required
-              placeholder="Email address"
-              className="rounded-2xl border border-white/10 bg-slate-950 px-5 py-4 text-white outline-none transition focus:border-amber-300"
-            />
+
 
             <input
               name="primaryItems"
+              maxLength={200}
               required
               placeholder="What do you primarily sell?"
-              className="rounded-2xl border border-white/10 bg-slate-950 px-5 py-4 text-white outline-none transition focus:border-amber-300"
+              className="min-w-0 rounded-2xl border border-white/10 bg-slate-950 px-5 py-4 text-white outline-none transition focus:border-amber-300"
             />
 
             <input
               name="website"
+              maxLength={300}
               placeholder="Website or social media (optional)"
-              className="rounded-2xl border border-white/10 bg-slate-950 px-5 py-4 text-white outline-none transition focus:border-amber-300"
+              className="min-w-0 rounded-2xl border border-white/10 bg-slate-950 px-5 py-4 text-white outline-none transition focus:border-amber-300"
             />
           </div>
 
           <textarea
             name="story"
+            maxLength={2000}
             required
             rows={5}
             placeholder="Tell the harbor about your treasure, story, or specialties..."
@@ -1343,9 +1380,10 @@ function SellerInviteForm() {
           <div className="mt-6 flex flex-wrap gap-4">
             <button
               type="submit"
+              disabled={saving}
               className="rounded-full bg-amber-300 px-8 py-4 font-black text-slate-950 shadow-lg shadow-amber-300/20 transition hover:-translate-y-1 hover:bg-amber-200"
             >
-              Submit Harbor Application
+              {saving ? "Submitting..." : "Submit Harbor Application"}
             </button>
 
             <a
@@ -1357,10 +1395,11 @@ function SellerInviteForm() {
           </div>
 
           <p className="mt-4 text-sm text-slate-400">
-            Harbor Alpha test mode: submitting this application opens the
-            working Seller Chest.
+            Your application is reviewed by the Harbor before you can publish listings.
           </p>
         </form>
+          )}
+
       </div>
     </section>
   );

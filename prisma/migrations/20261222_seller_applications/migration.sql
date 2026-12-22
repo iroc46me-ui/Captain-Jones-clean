@@ -1,0 +1,11 @@
+CREATE TABLE "SellerApplication" (
+  "id" TEXT PRIMARY KEY,
+  "userId" TEXT NOT NULL UNIQUE REFERENCES "User"("id") ON DELETE CASCADE ON UPDATE CASCADE,
+  "sellerName" TEXT NOT NULL,
+  "primaryItems" TEXT NOT NULL,
+  "website" TEXT,
+  "story" TEXT NOT NULL,
+  "status" TEXT NOT NULL DEFAULT 'PENDING' CHECK ("status" IN ('PENDING','APPROVED','REJECTED')),
+  "reviewedAt" TIMESTAMP(3),
+  "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP
+);

@@ -1,6 +1,7 @@
 
 import { NextResponse } from "next/server";
 import { neon } from "@neondatabase/serverless";
+import { getHarborFeePercent } from "../../../lib/harbor-fees";
 import { ensureUser } from "../../../lib/ensure-user";
 
 export async function GET() {
@@ -16,7 +17,7 @@ export async function GET() {
     const sql = neon(databaseUrl);
 
     const sellers = await sql`
-      SELECT "id", "name"
+      SELECT "id", "name", "foundingCrewJoinedAt", "foundingFeeStartsAt", "foundingFeeEndsAt"
       FROM "Seller"
       WHERE "userId" = ${user.id}
       LIMIT 1
@@ -25,7 +26,11 @@ export async function GET() {
     return NextResponse.json({
       success: true,
       user,
-      seller: sellers[0] ?? null,
+      seller: sellers[0] ? { ...sellers[0], feePercent: getHarborFeePercent({
+        foundingCrewJoinedAt: sellers[0].foundingCrewJoinedAt,
+        foundingFeeStartsAt: sellers[0].foundingFeeStartsAt,
+        foundingFeeEndsAt: sellers[0].foundingFeeEndsAt,
+      }) } : null,
     });
   } catch (error) {
     const message =

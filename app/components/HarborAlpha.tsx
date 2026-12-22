@@ -36,13 +36,12 @@ export default function HarborAlpha() {
 
             <div className="mt-8 rounded-2xl border border-cyan-300/15 bg-cyan-300/[0.04] px-5 py-4">
               <p className="font-semibold text-cyan-100">
-                Founding Crew recognition will be reserved for members who
-                joined during Harbor Alpha.
+                Approved sellers joining before launch or within its first 90 days earn permanent Founding Crew recognition and a 3% selling fee for three calendar months (starting no earlier than official launch). The standard fee afterward is 5%.
               </p>
             </div>
           </div>
 
-          <div className="flex min-w-60 flex-col gap-4">
+          <div className="flex min-w-0 flex-col gap-4">
             <Link
               href="#join"
               className="inline-flex items-center justify-center rounded-full bg-amber-400 px-7 py-4 text-base font-bold text-slate-950 transition hover:-translate-y-0.5 hover:bg-amber-300 focus:outline-none focus:ring-2 focus:ring-amber-200"

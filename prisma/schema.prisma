@@ -14,6 +14,7 @@ model User {
   name        String?
 
   seller      Seller?
+  sellerApplication SellerApplication?
   inquiries   Inquiry[]
   orders      Order[]
   savedSellers SavedSeller[]
@@ -167,4 +168,16 @@ model HarborProgram {
   id        String    @id
   launchAt  DateTime?
   createdAt DateTime  @default(now())
+}
+model SellerApplication {
+  id           String   @id
+  userId       String   @unique
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  sellerName   String
+  primaryItems String
+  website      String?
+  story        String
+  status       String   @default("PENDING")
+  reviewedAt   DateTime?
+  createdAt    DateTime @default(now())
 }

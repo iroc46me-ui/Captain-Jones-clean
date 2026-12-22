@@ -1,7 +1,7 @@
 export const STANDARD_HARBOR_FEE_PERCENT = 5;
 export const FOUNDING_HARBOR_FEE_PERCENT = 3;
 export const FOUNDING_ENROLLMENT_DAYS = 90;
-export const FOUNDING_PROMOTION_MONTHS = 6;
+export const FOUNDING_PROMOTION_MONTHS = 3;
 
 export type FoundingSeller = {
   foundingCrewJoinedAt: Date | string | null;
