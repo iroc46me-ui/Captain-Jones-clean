@@ -11,16 +11,16 @@
   "dependencies": {
     "@clerk/nextjs": "^7.8.2",
     "@neondatabase/serverless": "^1.1.0",
-    "@prisma/client": "^7.9.1",
+    "@prisma/client": "7.10.1",
     "@tailwindcss/postcss": "latest",
     "@types/node": "latest",
     "@types/react": "latest",
     "@types/react-dom": "latest",
-    "@vercel/blob": "^2.8.0",
+    "@vercel/blob": "3.0.1",
     "framer-motion": "latest",
     "lucide-react": "latest",
-    "next": "latest",
-    "prisma": "^7.9.1",
+    "next": "16.5.3",
+    "prisma": "7.10.1",
     "react": "latest",
     "react-dom": "latest",
     "stripe": "^22.5.0",
@@ -32,5 +32,15 @@
     "eslint-config-next": "latest",
     "postcss": "latest",
     "tailwindcss": "latest"
+  },
+  "overrides": {
+    "cross-spawn": "7.1.2",
+    "fast-uri": "3.1.9",
+    "nanoid": "3.3.20",
+    "source-map-js": "1.3.0",
+    "undici": "6.29.2",
+    "baseline-browser-mapping": "2.11.46",
+    "effect": "3.22.1",
+    "mysql2": "3.27.0"
   }
 }
