@@ -148,6 +148,7 @@ model InquiryMessage {
   flagged Boolean @default(false)
 
   createdAt DateTime @default(now())
+  readAt DateTime?
 }
 model SavedSeller {
   id String @id @default(cuid())

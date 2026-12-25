@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { ClerkProvider } from "@clerk/nextjs";
 import "./globals.css";
+import HarborNotifications from "./components/HarborNotifications";
 
 export const metadata: Metadata = {
   title: "Davey Jones Junk N Treasure | Harbor Alpha",
@@ -21,7 +22,7 @@ export default function RootLayout({
   return (
     <ClerkProvider>
       <html lang="en">
-        <body>{children}</body>
+        <body>{children}<HarborNotifications /></body>
       </html>
     </ClerkProvider>
   );

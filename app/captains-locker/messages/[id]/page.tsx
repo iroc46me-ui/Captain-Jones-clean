@@ -57,6 +57,30 @@ export default function BuyerHarborConversationPage() {
 
         setInquiry(data.inquiry);
         setMessages(data.messages || []);
+
+        const receivedIds = (data.messages || [])
+          .filter((item: HarborMessage) => item.senderType === "SELLER")
+          .map((item: HarborMessage) => item.id);
+
+        try {
+          for (let i = 0; i < receivedIds.length; i += 500) {
+            const acknowledgment = await fetch("/api/harbor-unread", {
+              method: "PATCH",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                inquiryId,
+                messageIds: receivedIds.slice(i, i + 500),
+              }),
+            });
+
+            if (!acknowledgment.ok) break;
+          }
+
+          window.dispatchEvent(new Event("harbor-unread-refresh"));
+        } catch {
+          // Notification failure must not interrupt messaging.
+        }
+
       } catch (error) {
         setLoadError(
           error instanceof Error
@@ -70,6 +94,130 @@ export default function BuyerHarborConversationPage() {
 
     loadConversation();
   }, [inquiryId]);
+
+  useEffect(() => {
+    if (!inquiryId) return;
+
+    let active = true;
+    let busy = false;
+    const controller = new AbortController();
+    const acknowledged = new Set<string>();
+
+    async function refreshConversation() {
+      if (!active || busy || document.hidden) return;
+      busy = true;
+
+      try {
+        const response = await fetch(
+          "/api/harbor-inquiries?id=" +
+          encodeURIComponent(inquiryId),
+          {
+            cache: "no-store",
+            signal: controller.signal,
+          }
+        );
+
+        if (!response.ok) return;
+
+        const data = await response.json();
+
+        if (!active || document.hidden ||
+            !data.success || !Array.isArray(data.messages)) {
+          return;
+        }
+
+        const incoming: HarborMessage[] = data.messages;
+
+        setMessages(previous => {
+          const merged = new Map<string, HarborMessage>();
+
+          for (const item of previous) {
+            merged.set(item.id, item);
+          }
+
+          for (const item of incoming) {
+            merged.set(item.id, item);
+          }
+
+          return Array.from(merged.values()).sort(
+            (a, b) =>
+              new Date(a.createdAt).getTime() -
+              new Date(b.createdAt).getTime()
+          );
+        });
+
+        const ids = incoming
+          .filter(item =>
+            item.senderType === "SELLER" &&
+            !acknowledged.has(item.id)
+          )
+          .map(item => item.id);
+
+        for (let i = 0; i < ids.length; i += 500) {
+          if (!active || document.hidden) break;
+
+          const batch = ids.slice(i, i + 500);
+
+          const result = await fetch("/api/harbor-unread", {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            signal: controller.signal,
+            body: JSON.stringify({
+              inquiryId,
+              messageIds: batch,
+            }),
+          });
+
+          if (!result.ok) break;
+
+          batch.forEach(id => acknowledged.add(id));
+
+          window.dispatchEvent(
+            new Event("harbor-unread-refresh")
+          );
+        }
+      } catch {
+        // Background refresh must not interrupt replies.
+      } finally {
+        busy = false;
+      }
+    }
+
+    const timer = window.setInterval(
+      refreshConversation, 15000
+    );
+
+    window.addEventListener(
+      "focus", refreshConversation
+    );
+
+    window.addEventListener(
+      "harbor-conversation-refresh", refreshConversation
+    );
+
+    document.addEventListener(
+      "visibilitychange", refreshConversation
+    );
+
+    return () => {
+      active = false;
+      controller.abort();
+      window.clearInterval(timer);
+
+      window.removeEventListener(
+        "focus", refreshConversation
+      );
+
+      window.removeEventListener(
+        "harbor-conversation-refresh", refreshConversation
+      );
+
+      document.removeEventListener(
+        "visibilitychange", refreshConversation
+      );
+    };
+  }, [inquiryId]);
+
 
   async function sendReply() {
     if (!reply.trim()) {
