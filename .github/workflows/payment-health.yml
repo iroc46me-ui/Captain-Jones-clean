@@ -1,0 +1,50 @@
+name: DJJT Payment Health
+
+on:
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: djjt-payment-health
+  cancel-in-progress: false
+
+jobs:
+  payment-health:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+
+    steps:
+      - name: Verify payment service
+        shell: bash
+        env:
+          MONITOR_SECRET: ${{ secrets.PAYMENT_MONITOR_SECRET }}
+        run: |
+          set -euo pipefail
+
+          if [ -z "${MONITOR_SECRET:-}" ]; then
+            echo "::error::Monitoring credential not configured."
+            exit 1
+          fi
+
+          for attempt in 1 2; do
+            if response=$(curl --silent --show-error --fail \
+              --connect-timeout 5 --max-time 12 \
+              --header "Authorization: Bearer ${MONITOR_SECRET}" \
+              "https://www.daveyjonesjunkntreasure.com/api/stripe-test"); then
+
+              if printf '%s' "$response" | jq -e \
+                '.ok == true and .stripeConnected == true and .code == "HEALTHY"' \
+                > /dev/null; then
+                echo "PASS: Payment service healthy."
+                exit 0
+              fi
+            fi
+
+            if [ "$attempt" -eq 1 ]; then
+              sleep 5
+            fi
+          done
+
+          echo "::error::DJJT payment health verification failed twice."
+          exit 1
