@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { sellers } from "../../lib/sellers";
 
 export default function HarborSellersPage() {
-  const [stripeVerified, setStripeVerified] = useState<Record<string, boolean>>({});
+  const [stripeVerified, setStripeVerified] = useState<Record<string, "verified" | "pending" | "unavailable">>({});
 
   useEffect(() => {
     let cancelled = false;
@@ -22,11 +22,14 @@ export default function HarborSellersPage() {
 
             return [
               seller.id,
-              response.ok && data.ok === true &&
-              data.readyForPayouts === true
+              !response.ok || data.ok !== true
+                ? "unavailable"
+                : data.readyForPayouts === true
+                  ? "verified"
+                  : "pending"
             ] as const;
           } catch {
-            return [seller.id, false] as const;
+            return [seller.id, "unavailable"] as const;
           }
         })
       );
@@ -188,11 +191,23 @@ export default function HarborSellersPage() {
                           ? "\u2605 Saved Seller"
                           : "\u2606 Save Seller"}
                     </button>
-                    {stripeVerified[seller.id] === true && (
+                    {stripeVerified[seller.id] === "verified" && (
                       <div className="mt-3">
                         <span className="inline-flex max-w-full items-center rounded-full border border-emerald-400/50 bg-emerald-950/60 px-3 py-2 text-xs font-bold text-emerald-300 sm:text-sm">
                           &#10003; Stripe Verified &mdash; Ready for Payouts
                         </span>
+                      </div>
+                    )}
+
+                    {stripeVerified[seller.id] === "unavailable" && (
+                      <div className="mt-3 text-sm text-amber-300">
+                        Payment verification temporarily unavailable.
+                      </div>
+                    )}
+
+                    {stripeVerified[seller.id] === "pending" && (
+                      <div className="mt-3 text-sm text-slate-300">
+                        Payment verification pending.
                       </div>
                     )}
 

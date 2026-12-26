@@ -68,6 +68,32 @@ export default function StripeOnboardingReturnPage() {
               Confirming your seller payment status...
             </p>
           </>
+        ) : !status?.ok ? (
+          <>
+            <h1 style={{ fontSize: "36px", marginBottom: "16px" }}>
+              Unable to Confirm Payment Status
+            </h1>
+            <p style={{ fontSize: "18px", lineHeight: "1.6" }}>
+              {status?.error || "Please try again shortly."}
+            </p>
+            <p style={{ opacity: 0.8, marginTop: "12px" }}>
+              This does not necessarily mean your Stripe setup is incomplete.
+            </p>
+            <button
+              type="button"
+              onClick={() => window.location.reload()}
+              style={{
+                marginTop: "16px",
+                padding: "12px 20px",
+                borderRadius: "8px",
+                border: "1px solid #d4af37",
+                color: "#d4af37",
+                cursor: "pointer",
+              }}
+            >
+              Check Again
+            </button>
+          </>
         ) : ready ? (
           <>
             <h1 style={{ fontSize: "36px", marginBottom: "16px" }}>

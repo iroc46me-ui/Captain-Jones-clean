@@ -1,6 +1,23 @@
 import { NextResponse } from "next/server";
 import { neon } from "@neondatabase/serverless";
+import { auth } from "@clerk/nextjs/server";
 import { getSellerById } from "../../../lib/sellers";
+
+export const dynamic = "force-dynamic";
+
+function temporarilyUnavailable() {
+  return NextResponse.json(
+    {
+      ok: false,
+      code: "PAYMENT_STATUS_UNAVAILABLE",
+      error: "Payment verification temporarily unavailable.",
+    },
+    {
+      status: 503,
+      headers: { "Cache-Control": "no-store" },
+    }
+  );
+}
 
 export async function GET(request: Request) {
   try {
@@ -8,13 +25,40 @@ export async function GET(request: Request) {
     const databaseUrl = process.env.DATABASE_URL;
 
     const { searchParams } = new URL(request.url);
-    const sellerId = searchParams.get("sellerId");
+    let sellerId = searchParams.get("sellerId");
 
     if (!sellerId) {
-      return NextResponse.json(
-        { ok: false, error: "sellerId is required" },
-        { status: 400 }
-      );
+      const { userId: clerkUserId } = await auth();
+
+      if (!clerkUserId) {
+        return NextResponse.json(
+          { ok: false, error: "You must be signed in." },
+          { status: 401 }
+        );
+      }
+
+      if (!databaseUrl) {
+        return temporarilyUnavailable();
+      }
+
+      const ownerSql = neon(databaseUrl);
+
+      const ownedSellers = await ownerSql`
+        SELECT s."id"
+        FROM "Seller" s
+        INNER JOIN "User" u ON u."id" = s."userId"
+        WHERE u."clerkUserId" = ${clerkUserId}
+        LIMIT 1
+      `;
+
+      if (ownedSellers.length !== 1) {
+        return NextResponse.json(
+          { ok: false, error: "Seller account not found." },
+          { status: 404 }
+        );
+      }
+
+      sellerId = String(ownedSellers[0].id);
     }
 
     const sellerInfo = getSellerById(sellerId);
@@ -27,10 +71,7 @@ export async function GET(request: Request) {
     }
 
     if (!databaseUrl) {
-      return NextResponse.json(
-        { ok: false, error: "DATABASE_URL is missing" },
-        { status: 500 }
-      );
+      return temporarilyUnavailable();
     }
 
     const sql = neon(databaseUrl);
@@ -58,10 +99,7 @@ export async function GET(request: Request) {
     }
 
     if (!secretKey) {
-      return NextResponse.json(
-        { ok: false, error: "STRIPE_SECRET_KEY is missing" },
-        { status: 500 }
-      );
+      return temporarilyUnavailable();
     }
 
     const url = new URL(
@@ -76,6 +114,8 @@ export async function GET(request: Request) {
 
     const response = await fetch(url.toString(), {
       method: "GET",
+      cache: "no-store",
+      signal: AbortSignal.timeout(5000),
       headers: {
         Authorization: `Bearer ${secretKey}`,
         "Stripe-Version": "2026-02-25.preview",
@@ -85,14 +125,11 @@ export async function GET(request: Request) {
     const data = await response.json();
 
     if (!response.ok) {
-      return NextResponse.json(
-        {
-          ok: false,
-          stripeStatus: response.status,
-          error: data,
-        },
-        { status: response.status }
+      console.error(
+        "[Payment Integrity Guard] Seller verification failed",
+        response.status
       );
+      return temporarilyUnavailable();
     }
 
     const transferStatus =
@@ -111,19 +148,15 @@ export async function GET(request: Request) {
       sellerId,
       sellerName: sellerInfo.name,
       connected: true,
-      accountId: data.id,
+      // Connected account identifiers remain server-side.
       readyForPayouts,
       transferStatus,
       hasCurrentRequirements,
     });
-  } catch (error) {
-    return NextResponse.json(
-      {
-        ok: false,
-        error:
-          error instanceof Error ? error.message : "Unknown error",
-      },
-      { status: 500 }
+  } catch {
+    console.error(
+      "[Payment Integrity Guard] Seller verification unavailable"
     );
+    return temporarilyUnavailable();
   }
 }

@@ -21,6 +21,19 @@ export async function POST(request: Request) {
   try {
     // PUBLIC PREVIEW SAFETY LOCK
     // Remove only when live marketplace payments are ready.
+    if (process.env.PAYMENT_MAINTENANCE_MODE === "true") {
+      return NextResponse.json(
+        {
+          ok: false,
+          code: "PAYMENT_MAINTENANCE",
+          error:
+            "Marketplace purchases are temporarily paused for maintenance. " +
+            "Please check back shortly.",
+        },
+        { status: 503 }
+      );
+    }
+
     if (process.env.ENABLE_MARKETPLACE_PAYMENTS !== "true") {
       return NextResponse.json(
         {
@@ -37,13 +50,29 @@ export async function POST(request: Request) {
     const secretKey = process.env.STRIPE_SECRET_KEY;
     const databaseUrl = process.env.DATABASE_URL;
 
-    if (!secretKey) {
+    const expectedMode =
+      process.env.STRIPE_EXPECTED_MODE ?? "test";
+
+    if (
+      !secretKey ||
+      (expectedMode !== "test" && expectedMode !== "live") ||
+      !(
+        secretKey.startsWith(`sk_${expectedMode}_`) ||
+        secretKey.startsWith(`rk_${expectedMode}_`)
+      )
+    ) {
+      console.error(
+        "[Payment Integrity Guard] Checkout credential configuration rejected"
+      );
+
       return NextResponse.json(
         {
           ok: false,
-          error: "STRIPE_SECRET_KEY is missing.",
+          code: "PAYMENT_SERVICE_UNAVAILABLE",
+          error:
+            "Purchases are temporarily unavailable. Please try again later.",
         },
-        { status: 500 }
+        { status: 503 }
       );
     }
 
@@ -457,8 +486,7 @@ billing_address_collection: "required",
           session.payment_status !== "paid";
       } catch (stripeError) {
         console.error(
-          "Unable to verify Stripe checkout expiration:",
-          stripeError
+          "Unable to verify Stripe checkout expiration."
         );
       }
     }
@@ -483,8 +511,7 @@ billing_address_collection: "required",
         `;
       } catch (releaseError) {
         console.error(
-          "Unable to release checkout reservation:",
-          releaseError
+          "Unable to release checkout reservation."
         );
       }
     }
@@ -496,17 +523,18 @@ billing_address_collection: "required",
       );
     }
 
-    console.error("Stripe checkout session error:", error);
+    console.error(
+      "[Payment Integrity Guard] Checkout preparation failed"
+    );
 
     return NextResponse.json(
       {
         ok: false,
+        code: "CHECKOUT_TEMPORARILY_UNAVAILABLE",
         error:
-          error instanceof Error
-            ? error.message
-            : "Unable to create Stripe checkout session.",
+          "Unable to prepare checkout. Please try again later.",
       },
-      { status: 500 }
+      { status: 503 }
     );
   }
 }
