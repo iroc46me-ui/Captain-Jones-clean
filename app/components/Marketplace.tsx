@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { Search } from "lucide-react";
@@ -195,7 +195,7 @@ export default function Marketplace() {
     return (
     <section
       id="marketplace"
-      className="relative isolate min-h-screen overflow-hidden px-4 py-5 text-[#062432] [paint-order:stroke_fill] [-webkit-text-stroke:0.5px_#ffffff]"
+      className="relative isolate min-h-screen overflow-hidden px-4 py-5 text-slate-100"
     >
       {/* Stationary underwater background */}
       <div
@@ -214,18 +214,18 @@ export default function Marketplace() {
     href="/"
     className="mb-3 inline-flex items-center gap-2 rounded-full border border-amber-300/40 bg-slate-950/60 px-4 py-2 text-sm font-bold text-amber-100 transition-all duration-300 hover:-translate-y-1 hover:border-amber-300 hover:shadow-[0_0_22px_rgba(252,211,77,0.35)]"
   >
-    âš“ Home
+    &#9875; Home
   </Link>
 
-  <p className="text-sm font-black uppercase tracking-[0.3em] text-amber-200">
+  <p className="text-sm font-bold uppercase tracking-[0.3em] text-amber-200">
     Treasure Deck
   </p>
 
-            <h2 className="mt-1 text-3xl font-black tracking-tight text-[#062432] [paint-order:stroke_fill] [-webkit-text-stroke:0.5px_#ffffff] sm:text-4xl">
+            <h2 className="mt-1 text-3xl font-bold tracking-tight text-slate-100 [text-shadow:0_1px_2px_rgba(0,0,0,0.95)] sm:text-4xl">
               Treasure by Category
             </h2>
 
-            <p className="mt-3 max-w-2xl font-semibold text-[#062432] [paint-order:stroke_fill] [-webkit-text-stroke:0.5px_#ffffff]">
+            <p className="mt-3 max-w-2xl font-semibold text-slate-100 [text-shadow:0_1px_2px_rgba(0,0,0,0.95)]">
               Search the deck, explore the categories and place
               memorable finds under Harbor Watch.
             </p>
@@ -263,7 +263,7 @@ export default function Marketplace() {
         <Link
           key={category}
           href="/local-pickup"
-          className="rounded-full border border-cyan-300/30 bg-cyan-400/10 px-4 py-2 text-sm font-bold text-white transition-all duration-300 hover:-translate-y-1 hover:border-amber-300/70"
+          className="rounded-full border border-cyan-300/30 bg-cyan-400/10 px-4 py-2 text-sm font-semibold text-white transition-all duration-300 hover:-translate-y-1 hover:border-amber-300/70"
         >
           {category}
         </Link>
@@ -275,7 +275,7 @@ export default function Marketplace() {
         key={category}
         type="button"
         onClick={() => setSelectedCategory(category)}
-        className={`rounded-full border px-4 py-2 text-sm font-bold transition-all duration-300 ${
+        className={`rounded-full border px-4 py-2 text-sm font-semibold transition-all duration-300 ${
           isActive
             ? "scale-105 border-amber-300 bg-amber-300 text-slate-950 shadow-lg shadow-amber-300/40"
             : "border-cyan-300/30 bg-cyan-400/10 text-white hover:-translate-y-1 hover:border-amber-300/70"

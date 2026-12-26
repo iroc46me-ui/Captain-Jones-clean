@@ -264,27 +264,27 @@ function Hero() {
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.8 }}
         >
-          <p className="text-[10px] font-black uppercase tracking-[0.28em] text-cyan-200 sm:text-xs md:text-sm">
+          <p className="text-[10px] font-bold uppercase tracking-[0.28em] text-cyan-200 sm:text-xs md:text-sm">
   Harbor Marketplace
 </p>
 
-<h1 className="mt-3 font-serif text-4xl font-black uppercase leading-[0.9] tracking-tight text-stone-100 drop-shadow-[0_4px_5px_rgba(0,0,0,0.95)] sm:text-5xl md:text-6xl lg:text-7xl">
+<h1 className="mt-3 font-serif text-4xl font-bold uppercase leading-[0.9] tracking-tight text-stone-100 [text-shadow:0_2px_2px_rgba(0,0,0,0.95)] sm:text-5xl md:text-6xl lg:text-7xl">
   Davey Jones
 </h1>
 
-<h2 className="mt-2 font-serif text-xl font-bold uppercase tracking-[0.12em] text-amber-300 drop-shadow-[0_3px_4px_rgba(0,0,0,0.95)] sm:text-2xl md:text-3xl lg:text-4xl">
+<h2 className="mt-2 font-serif text-xl font-bold uppercase tracking-[0.12em] text-amber-300 [text-shadow:0_1px_2px_rgba(0,0,0,0.95)] sm:text-2xl md:text-3xl lg:text-4xl">
   Junk-N-Treasure
 </h2>
 
 <div className="my-4 h-px w-44 bg-gradient-to-r from-transparent via-amber-300/80 to-transparent sm:w-60" />
 
-<h3 className="max-w-3xl font-serif text-2xl font-bold leading-tight text-stone-100 drop-shadow-[0_3px_4px_rgba(0,0,0,0.95)] sm:text-3xl md:text-4xl">
+<h3 className="max-w-3xl font-serif text-2xl font-bold leading-tight text-stone-100 [text-shadow:0_1px_2px_rgba(0,0,0,0.95)] sm:text-3xl md:text-4xl">
   Where junk goes overboard
   <br />
   and <span className="text-amber-300">Treasure</span> rises.
 </h3>
 
-<p className="mt-3 max-w-2xl text-sm font-medium leading-6 text-stone-200 drop-shadow-[0_2px_4px_rgba(0,0,0,0.95)] sm:text-base md:text-lg">
+<p className="mt-3 max-w-2xl text-sm font-medium leading-6 text-stone-200 [text-shadow:0_1px_2px_rgba(0,0,0,0.95)] sm:text-base md:text-lg">
   An adventurous marketplace for useful junk, rare finds, and honest Treasure.
 </p>
 
@@ -354,8 +354,8 @@ function Marketplace() {
   }}
 >
       <div className="mx-auto max-w-7xl"></div><div className="flex flex-col justify-between gap-6 md:flex-row md:items-center">
-        <div><p className="text-sm font-black uppercase tracking-[0.3em] text-amber-200">Marketplace Preview</p>
-          <h2 className="mt-0 text-xl font-black tracking-tight text-amber-200"> Treasure by category</h2>
+        <div><p className="text-sm font-bold uppercase tracking-[0.3em] text-amber-200">Marketplace Preview</p>
+          <h2 className="mt-0 text-xl font-bold tracking-tight text-amber-200"> Treasure by category</h2>
           <p className="mt-4 max-w-2xl text-slate-300"></p></div>
         <div className="relative mt-6 w-full md:max-w-sm">
           <Search className="pointer-events-none absolute left-4 top-1/2 z-10 h-5 w-5 -translate-y-1/2 text-amber-200" />
@@ -447,9 +447,9 @@ function Marketplace() {
   <span className="text-5xl">??</span>
 )}
 </div>
-            <p className="mt-5 text-xs font-black uppercase tracking-[0.22em] text-cyan-200">{item.tag}</p>
-            <h3 className="mt-2 text-xl font-black">{item.title}</h3><div className="mt-4 flex items-center justify-between">
-              <span className="text-2xl font-black text-amber-200">{item.price}</span>
+            <p className="mt-5 text-xs font-bold uppercase tracking-[0.22em] text-cyan-200">{item.tag}</p>
+            <h3 className="mt-2 text-xl font-bold">{item.title}</h3><div className="mt-4 flex items-center justify-between">
+              <span className="text-2xl font-bold text-amber-200">{item.price}</span>
               <span className="rounded-full bg-slate-950 px-3 py-1 text-xs font-bold text-slate-300">{item.category}</span></div>
             <p className="mt-3 text-sm font-semibold text-slate-400">Seller: {item.seller}</p>
           </a>
@@ -468,7 +468,7 @@ function ListingDetails() {
   }}
 >
       <div className="mx-auto max-w-7xl">
-        <p className="text-sm font-black uppercase tracking-[0.3em] text-amber-200">
+        <p className="text-sm font-bold uppercase tracking-[0.3em] text-amber-200">
           Treasure Details 
         </p>
 
@@ -497,17 +497,17 @@ function ListingDetails() {
   <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/45 via-transparent to-black/10" />
 </div>
 
-              <p className="text-xs font-black uppercase tracking-[0.3em] text-cyan-200">
+              <p className="text-xs font-bold uppercase tracking-[0.3em] text-cyan-200">
                 {item.tag}
               </p>
 
-              <h3 className="mt-3 text-3xl font-black text-amber-200">
+              <h3 className="mt-3 text-3xl font-bold text-amber-200">
                 {item.title}
               </h3>
 
-              <p className="mt-3 text-2xl font-black">{item.price}</p>
+              <p className="mt-3 text-2xl font-bold">{item.price}</p>
 
-              <p className="mt-3 text-lg text-white [text-shadow:0_2px_5px_rgba(0,0,0,0.95)]">
+              <p className="mt-3 text-lg text-white [text-shadow:0_1px_2px_rgba(0,0,0,0.95)]">
                 Seller:{" "}
                 <a href={`#seller-${item.seller.replaceAll(" ", "-").toLowerCase()}`} className="font-bold text-amber-200 hover:text-amber-100" >
                   {item.seller}
@@ -525,7 +525,7 @@ function ListingDetails() {
               </p>
 
               <div className="mt-8 rounded-[2rem] border border-white/10 bg-white/[0.04] p-6">
-                <h3 className="text-lg font-black text-amber-200">
+                <h3 className="text-lg font-bold text-amber-200">
                   Harbor Notes
                 </h3>
 
@@ -539,21 +539,21 @@ function ListingDetails() {
 
               <a
   href="#join"
-  className="mt-6 inline-block rounded-full bg-amber-300 px-6 py-3 font-black text-slate-950 hover:bg-amber-200"
+  className="mt-6 inline-block rounded-full bg-amber-300 px-6 py-3 font-bold text-slate-950 hover:bg-amber-200"
 >
   Ask About This Treasure
 </a>
 
 <a
   href={`/checkout?item=${item.slug}`}
-  className="ml-3 mt-6 inline-block rounded-full bg-cyan-300 px-6 py-3 font-black text-slate-950 hover:bg-cyan-200"
+  className="ml-3 mt-6 inline-block rounded-full bg-cyan-300 px-6 py-3 font-bold text-slate-950 hover:bg-cyan-200"
 >
   Claim This Treasure
 </a>
 
 <a
   href="#marketplace"
-  className="ml-3 mt-6 inline-block rounded-full border border-white/20 px-6 py-3 font-black text-white hover:bg-white/10"
+  className="ml-3 mt-6 inline-block rounded-full border border-white/20 px-6 py-3 font-bold text-white hover:bg-white/10"
 >
   Back to Treasure Deck
 </a>
@@ -577,7 +577,7 @@ function SellerProfiles() {
   }}
 >
       <div className="mx-auto max-w-7xl">
-        <p className="text-sm font-black uppercase tracking-[0.3em] text-amber-200">
+        <p className="text-sm font-bold uppercase tracking-[0.3em] text-amber-200">
           Harbor Sellers
         </p>
 
@@ -599,10 +599,10 @@ function SellerProfiles() {
                 {!["Davey's Workshop", "Road Dog Salvage", "Relic Rider", "Old Harbor Finds", "Quartzsite Cache", "Second Drawer Co."].includes(seller) && "?"}
               </div>
 
-              <h3 className="text-3xl font-black text-amber-200">{seller}</h3>
+              <h3 className="text-3xl font-bold text-amber-200">{seller}</h3>
               <a
                 href={`#harbor-${seller.replaceAll(" ", "-").toLowerCase()}`}
-                className="mt-3 inline-block rounded-full border border-amber-300/30 px-4 py-2 text-sm font-black text-amber-200 hover:bg-amber-300/10"
+                className="mt-3 inline-block rounded-full border border-amber-300/30 px-4 py-2 text-sm font-bold text-amber-200 hover:bg-amber-300/10"
               >
                 Visit Seller Harbor
               </a>
@@ -622,7 +622,7 @@ function SellerProfiles() {
               </p>
 
               <div className="mt-6">
-                <h4 className="font-black text-amber-200">
+                <h4 className="font-bold text-amber-200">
                   Seller Inventory
                 </h4>
 
@@ -643,7 +643,7 @@ function SellerProfiles() {
 
               <a
                 href="#marketplace"
-                className="mt-6 inline-block rounded-full border border-white/20 px-6 py-3 font-black text-white hover:bg-white/10"
+                className="mt-6 inline-block rounded-full border border-white/20 px-6 py-3 font-bold text-white hover:bg-white/10"
               >
                 View Treasure Deck
               </a>
@@ -661,11 +661,11 @@ function SellerHarbors() {
   return (
     <section id="seller-harbors" className="bg-slate-950 px-4 py-20 text-white sm:px-6 lg:px-8">
       <div className="mx-auto max-w-7xl">
-        <p className="text-sm font-black uppercase tracking-[0.3em] text-cyan-200">
+        <p className="text-sm font-bold uppercase tracking-[0.3em] text-cyan-200">
           Seller Harbors
         </p>
 
-        <h2 className="mt-3 text-4xl font-black tracking-tight text-amber-200 sm:text-5xl">
+        <h2 className="mt-3 text-4xl font-bold tracking-tight text-amber-200 sm:text-5xl">
           Storefronts inside the Harbor
         </h2>
 
@@ -676,7 +676,7 @@ function SellerHarbors() {
               id={`harbor-${seller.replaceAll(" ", "-").toLowerCase()}`}
               className="scroll-mt-28 rounded-[2rem] border border-white/10 bg-white/[0.06] p-8 shadow-xl"
             >
-              <h3 className="text-3xl font-black text-amber-200">{seller}</h3>
+              <h3 className="text-3xl font-bold text-amber-200">{seller}</h3>
 
               <p className="mt-4 max-w-3xl text-slate-300">
                 This seller harbor is a storefront preview for {seller}. Full seller stories,
@@ -684,7 +684,7 @@ function SellerHarbors() {
               </p>
 
               <div className="mt-6 rounded-[2rem] border border-white/10 bg-white/[0.04] p-6">
-                <h4 className="font-black text-amber-200">Current Harbor Inventory</h4>
+                <h4 className="font-bold text-amber-200">Current Harbor Inventory</h4>
 
                 <div className="mt-4 space-y-3">
                   {sampleItems
@@ -703,7 +703,7 @@ function SellerHarbors() {
 
               <a
                 href="#sellers"
-                className="mt-6 inline-block rounded-full border border-white/20 px-6 py-3 font-black text-white hover:bg-white/10"
+                className="mt-6 inline-block rounded-full border border-white/20 px-6 py-3 font-bold text-white hover:bg-white/10"
               >
                 Back to Seller Profiles
               </a>
@@ -719,11 +719,11 @@ function MessageBottles() {
   return (
     <section id="message-bottle" className="scroll-mt-24 bg-gradient-to-b from-slate-950 via-cyan-950 to-slate-950 px-4 py-20 text-white sm:px-6 lg:px-8">
       <div className="mx-auto max-w-5xl rounded-[2rem] border border-white/10 bg-white/[0.06] p-8 shadow-xl">
-        <p className="text-sm font-black uppercase tracking-[0.3em] text-cyan-200">
+        <p className="text-sm font-bold uppercase tracking-[0.3em] text-cyan-200">
           Message Bottles
         </p>
 
-        <h2 className="mt-3 text-4xl font-black tracking-tight text-amber-200 sm:text-5xl">
+        <h2 className="mt-3 text-4xl font-bold tracking-tight text-amber-200 sm:text-5xl">
           Send a Bottle across the Harbor.
         </h2>
 
@@ -749,7 +749,7 @@ function MessageBottles() {
         </div>
 
         <div className="mt-8 rounded-[2rem] border border-amber-300/20 bg-amber-300/10 p-6 text-slate-200">
-          <h3 className="font-black text-amber-200">Harbor Communication Rules</h3>
+          <h3 className="font-bold text-amber-200">Harbor Communication Rules</h3>
           <ul className="mt-4 space-y-2">
             <li>&#8226; All buyer-seller communication stays inside Harbor before purchase.</li>
             <li>&#8226; No phone numbers, emails, outside payment links, or social handles before purchase.</li>
@@ -758,7 +758,7 @@ function MessageBottles() {
           </ul>
         </div>
 
-        <button className="mt-6 rounded-full bg-amber-300 px-8 py-4 font-black text-slate-950 hover:bg-amber-200">
+        <button className="mt-6 rounded-full bg-amber-300 px-8 py-4 font-bold text-slate-950 hover:bg-amber-200">
           Send Bottle
         </button>
       </div>
@@ -770,11 +770,11 @@ function HarborRules() {
   return (
     <section id="harbor-rules" className="scroll-mt-24 bg-gradient-to-b from-slate-950 via-slate-900 to-slate-950 px-4 py-20 text-white sm:px-6 lg:px-8">
       <div className="mx-auto max-w-5xl rounded-[2rem] border border-white/10 bg-white/[0.06] p-8 shadow-xl">
-        <p className="text-sm font-black uppercase tracking-[0.3em] text-amber-200">
+        <p className="text-sm font-bold uppercase tracking-[0.3em] text-amber-200">
           Harbor Code
         </p>
 
-        <h2 className="mt-3 text-4xl font-black tracking-tight sm:text-5xl">
+        <h2 className="mt-3 text-4xl font-bold tracking-tight sm:text-5xl">
           The rules that keep the Harbor safe.
         </h2>
 
@@ -790,7 +790,7 @@ function HarborRules() {
         </div>
 
         <div className="mt-8 rounded-[2rem] border border-amber-300/20 bg-amber-300/10 p-6">
-          <h3 className="font-black text-amber-200">
+          <h3 className="font-bold text-amber-200">
             Captain’s Note
           </h3>
           <p className="mt-3 text-slate-200">
@@ -811,11 +811,11 @@ function SafeHarbor() {
     >
       <div className="mx-auto max-w-5xl rounded-[2rem] border border-white/10 bg-white/[0.06] p-8 shadow-xl">
 
-        <p className="text-sm font-black uppercase tracking-[0.3em] text-cyan-200">
+        <p className="text-sm font-bold uppercase tracking-[0.3em] text-cyan-200">
           Safe Harbor
         </p>
 
-        <h2 className="mt-3 text-4xl font-black tracking-tight text-amber-200 sm:text-5xl">
+        <h2 className="mt-3 text-4xl font-bold tracking-tight text-amber-200 sm:text-5xl">
           The Harbor rejects certain cargo.
         </h2>
 
@@ -840,7 +840,7 @@ function SafeHarbor() {
         </div>
 
         <div className="mt-8 rounded-[2rem] border border-amber-300/20 bg-amber-300/10 p-6">
-          <h3 className="font-black text-amber-200">
+          <h3 className="font-bold text-amber-200">
             Harbor Master's Authority-
           </h3>
 
@@ -864,11 +864,11 @@ function CaptainsPromise() {
       className="scroll-mt-24 bg-gradient-to-b from-slate-950 via-cyan-950 to-slate-950 px-4 py-20 text-white sm:px-6 lg:px-8"
     >
       <div className="mx-auto max-w-5xl rounded-[2rem] border border-white/10 bg-white/[0.06] p-8 shadow-xl">
-        <p className="text-sm font-black uppercase tracking-[0.3em] text-amber-200">
+        <p className="text-sm font-bold uppercase tracking-[0.3em] text-amber-200">
           Captain’s Promise
         </p>
 
-        <h2 className="mt-3 text-4xl font-black tracking-tight sm:text-5xl">
+        <h2 className="mt-3 text-4xl font-bold tracking-tight sm:text-5xl">
           We protect the crew before the trade.
         </h2>
 
@@ -882,7 +882,7 @@ function CaptainsPromise() {
         </div>
 
         <div className="mt-8 rounded-[2rem] border border-cyan-300/20 bg-cyan-300/10 p-6">
-          <h3 className="font-black text-cyan-200">
+          <h3 className="font-bold text-cyan-200">
             Privacy Note
           </h3>
 
@@ -905,11 +905,11 @@ function HarborFees() {
     >
       <div className="mx-auto max-w-5xl rounded-[2rem] border border-white/10 bg-white/[0.06] p-8 shadow-xl">
 
-        <p className="text-sm font-black uppercase tracking-[0.3em] text-cyan-200">
+        <p className="text-sm font-bold uppercase tracking-[0.3em] text-cyan-200">
           Harbor Fees
         </p>
 
-        <h2 className="mt-3 text-4xl font-black tracking-tight text-amber-200 sm:text-5xl">
+        <h2 className="mt-3 text-4xl font-bold tracking-tight text-amber-200 sm:text-5xl">
           No surprises. No hidden reefs.
         </h2>
 
@@ -939,7 +939,7 @@ function HarborFees() {
 
         <div className="mt-8 rounded-[2rem] border border-amber-300/20 bg-amber-300/10 p-6">
 
-          <h3 className="font-black text-amber-200">
+          <h3 className="font-bold text-amber-200">
             Harbor Master's Lantern
           </h3>
 
@@ -962,11 +962,11 @@ function ShippingReturns() {
       className="scroll-mt-24 bg-gradient-to-b from-slate-950 via-cyan-950 to-slate-950 px-4 py-20 text-white sm:px-6 lg:px-8"
     >
       <div className="mx-auto max-w-5xl rounded-[2rem] border border-white/10 bg-white/[0.06] p-8 shadow-xl">
-        <p className="text-sm font-black uppercase tracking-[0.3em] text-amber-200">
+        <p className="text-sm font-bold uppercase tracking-[0.3em] text-amber-200">
           Shipping & Returns
         </p>
 
-        <h2 className="mt-3 text-4xl font-black tracking-tight sm:text-5xl">
+        <h2 className="mt-3 text-4xl font-bold tracking-tight sm:text-5xl">
           Every seller ships their own cargo.
         </h2>
 
@@ -980,7 +980,7 @@ function ShippingReturns() {
         </div>
 
         <div className="mt-8 rounded-[2rem] border border-amber-300/20 bg-amber-300/10 p-6">
-          <h3 className="font-black text-amber-200">
+          <h3 className="font-bold text-amber-200">
             Captain’s Reminder
           </h3>
 
@@ -1001,11 +1001,11 @@ function HarborReputation() {
     >
       <div className="mx-auto max-w-5xl rounded-[2rem] border border-white/10 bg-white/[0.06] p-8 shadow-xl">
 
-        <p className="text-sm font-black uppercase tracking-[0.3em] text-cyan-200">
+        <p className="text-sm font-bold uppercase tracking-[0.3em] text-cyan-200">
           Harbor Reputation
         </p>
 
-        <h2 className="mt-3 text-4xl font-black tracking-tight text-amber-200 sm:text-5xl">
+        <h2 className="mt-3 text-4xl font-bold tracking-tight text-amber-200 sm:text-5xl">
           Trust is treasure.
         </h2>
 
@@ -1035,7 +1035,7 @@ function HarborReputation() {
 
         <div className="mt-8 rounded-[2rem] border border-amber-300/20 bg-amber-300/10 p-6">
 
-          <h3 className="font-black text-amber-200">
+          <h3 className="font-bold text-amber-200">
             Harbor Master's Wisdom
           </h3>
 
@@ -1060,11 +1060,11 @@ function TreasureChest() {
     >
       <div className="mx-auto max-w-5xl rounded-[2rem] border border-white/10 bg-white/[0.06] p-8 shadow-xl">
 
-        <p className="text-sm font-black uppercase tracking-[0.3em] text-amber-200">
+        <p className="text-sm font-bold uppercase tracking-[0.3em] text-amber-200">
           Treasure Chest
         </p>
 
-        <h2 className="mt-3 text-4xl font-black tracking-tight sm:text-5xl">
+        <h2 className="mt-3 text-4xl font-bold tracking-tight sm:text-5xl">
           Keep track of treasures worth revisiting.
         </h2>
 
@@ -1084,7 +1084,7 @@ function TreasureChest() {
 
         <div className="mt-8 rounded-[2rem] border border-amber-300/20 bg-amber-300/10 p-6">
 
-          <h3 className="font-black text-amber-200">
+          <h3 className="font-bold text-amber-200">
             Captain's Reminder
           </h3>
 
@@ -1107,74 +1107,74 @@ function HarborRanks() {
     >
       <div className="mx-auto max-w-6xl rounded-[2rem] border border-white/10 bg-white/[0.06] p-8 shadow-xl">
 
-        <p className="text-sm font-black uppercase tracking-[0.3em] text-cyan-200">
+        <p className="text-sm font-bold uppercase tracking-[0.3em] text-cyan-200">
           Harbor Ranks
         </p>
 
-        <h2 className="mt-3 text-4xl font-black tracking-tight text-amber-200 sm:text-5xl">
+        <h2 className="mt-3 text-4xl font-bold tracking-tight text-amber-200 sm:text-5xl">
           Every sailor begins somewhere.
         </h2>
 
         <div className="mt-10 grid gap-6 md:grid-cols-2">
 
           <div className="rounded-[2rem] border border-white/10 bg-white/[0.04] p-6">
-            ? <span className="font-black text-amber-200">Swabby</span>
+            ? <span className="font-bold text-amber-200">Swabby</span>
             <p className="mt-3 text-slate-300">
               New arrival. Learning the ropes.
             </p>
           </div>
 
           <div className="rounded-[2rem] border border-white/10 bg-white/[0.04] p-6">
-            ?? <span className="font-black text-amber-200">Deckhand</span>
+            ?? <span className="font-bold text-amber-200">Deckhand</span>
             <p className="mt-3 text-slate-300">
               First successful voyages.
             </p>
           </div>
 
           <div className="rounded-[2rem] border border-white/10 bg-white/[0.04] p-6">
-            ?? <span className="font-black text-amber-200">Able Seaman</span>
+            ?? <span className="font-bold text-amber-200">Able Seaman</span>
             <p className="mt-3 text-slate-300">
               Reliable and steady.
             </p>
           </div>
 
           <div className="rounded-[2rem] border border-white/10 bg-white/[0.04] p-6">
-            ?? <span className="font-black text-amber-200">Boatswain</span>
+            ?? <span className="font-bold text-amber-200">Boatswain</span>
             <p className="mt-3 text-slate-300">
               Trusted crew member.
             </p>
           </div>
 
           <div className="rounded-[2rem] border border-white/10 bg-white/[0.04] p-6">
-            ?? <span className="font-black text-amber-200">Quartermaster</span>
+            ?? <span className="font-bold text-amber-200">Quartermaster</span>
             <p className="mt-3 text-slate-300">
               Keeper of cargo and trade.
             </p>
           </div>
 
           <div className="rounded-[2rem] border border-white/10 bg-white/[0.04] p-6">
-            ?? <span className="font-black text-amber-200">First Mate</span>
+            ?? <span className="font-bold text-amber-200">First Mate</span>
             <p className="mt-3 text-slate-300">
               Veteran sailor and trusted hand.
             </p>
           </div>
 
           <div className="rounded-[2rem] border border-amber-300/30 bg-amber-300/10 p-6">
-            ????? <span className="font-black text-amber-200">Captain</span>
+            ????? <span className="font-bold text-amber-200">Captain</span>
             <p className="mt-3 text-slate-200">
               Master merchant and proven leader.
             </p>
           </div>
 
           <div className="rounded-[2rem] border border-cyan-300/30 bg-cyan-300/10 p-6">
-            ??? <span className="font-black text-cyan-200">Commodore</span>
+            ??? <span className="font-bold text-cyan-200">Commodore</span>
             <p className="mt-3 text-slate-200">
               Distinguished among the fleet.
             </p>
           </div>
 
           <div className="rounded-[2rem] border border-purple-300/30 bg-purple-300/10 p-6">
-            ?? <span className="font-black text-purple-200">Admiral</span>
+            ?? <span className="font-bold text-purple-200">Admiral</span>
             <p className="mt-3 text-slate-200">
               Hall of Legends status.
             </p>
@@ -1183,7 +1183,7 @@ function HarborRanks() {
         </div>
 
         <div className="mt-10 rounded-[2rem] border border-amber-300/20 bg-amber-300/10 p-6">
-          <h3 className="font-black text-amber-200">
+          <h3 className="font-bold text-amber-200">
             Harbor Master's Wisdom
           </h3>
 
@@ -1200,39 +1200,39 @@ function FeaturedCaptains() {
   return (
     <section id="featured-captains" className="scroll-mt-24 bg-gradient-to-b from-slate-950 via-cyan-950 to-slate-950 px-4 py-20 text-white sm:px-6 lg:px-8">
       <div className="mx-auto max-w-6xl rounded-[2rem] border border-white/10 bg-white/[0.06] p-8 shadow-xl">
-        <p className="text-sm font-black uppercase tracking-[0.3em] text-amber-200">
+        <p className="text-sm font-bold uppercase tracking-[0.3em] text-amber-200">
           Featured Captains
         </p>
 
-        <h2 className="mt-3 text-4xl font-black tracking-tight sm:text-5xl">
+        <h2 className="mt-3 text-4xl font-bold tracking-tight sm:text-5xl">
           Captains worth following.
         </h2>
 
         <div className="mt-10 grid gap-6 md:grid-cols-3">
           <div className="rounded-[2rem] border border-amber-300/20 bg-amber-300/10 p-6">
             <p className="text-5xl">??</p>
-            <h3 className="mt-4 text-2xl font-black text-amber-200">Davey&apos;s Workshop</h3>
+            <h3 className="mt-4 text-2xl font-bold text-amber-200">Davey&apos;s Workshop</h3>
             <p className="mt-3 text-slate-300">Captain of handmade prospecting tools and field gear.</p>
             <p className="mt-4 font-bold text-cyan-200">Rank: First Mate</p>
           </div>
 
           <div className="rounded-[2rem] border border-white/10 bg-white/[0.04] p-6">
             <p className="text-5xl">??</p>
-            <h3 className="mt-4 text-2xl font-black text-amber-200">Old Harbor Finds</h3>
+            <h3 className="mt-4 text-2xl font-bold text-amber-200">Old Harbor Finds</h3>
             <p className="mt-3 text-slate-300">Keeper of brass, lanterns, relics, and maritime curiosities.</p>
             <p className="mt-4 font-bold text-cyan-200">Rank: Deckhand</p>
           </div>
 
           <div className="rounded-[2rem] border border-white/10 bg-white/[0.04] p-6">
             <p className="text-5xl">??</p>
-            <h3 className="mt-4 text-2xl font-black text-amber-200">Road Dog Salvage</h3>
+            <h3 className="mt-4 text-2xl font-bold text-amber-200">Road Dog Salvage</h3>
             <p className="mt-3 text-slate-300">Useful junk, RV parts, and road-life treasure from the long haul.</p>
             <p className="mt-4 font-bold text-cyan-200">Rank: Able Seaman</p>
           </div>
         </div>
 
         <div className="mt-10 rounded-[2rem] border border-cyan-300/20 bg-cyan-300/10 p-6">
-          <h3 className="font-black text-cyan-200">How Captains Are Featured</h3>
+          <h3 className="font-bold text-cyan-200">How Captains Are Featured</h3>
           <p className="mt-3 text-slate-200">
             Featured Captains may be chosen by reputation, completed voyages, helpful communication, unusual treasures, and service to the Harbor.
           </p>
@@ -1244,19 +1244,19 @@ function FeaturedCaptains() {
 
 function Section({ id, eyebrow, title, children }: { id?: string; eyebrow: string; title: string; children: React.ReactNode }) {
   return <section id={id} className="bg-slate-950 px-4 py-20 text-white sm:px-6 lg:px-8"><div className="mx-auto max-w-7xl">
-    <p className="text-sm font-black uppercase tracking-[0.3em] text-amber-200">{eyebrow}</p>
-    <h2 className="mt-3 text-4xl font-black tracking-tight sm:text-5xl">{title}</h2>{children}</div></section>;
+    <p className="text-sm font-bold uppercase tracking-[0.3em] text-amber-200">{eyebrow}</p>
+    <h2 className="mt-3 text-4xl font-bold tracking-tight sm:text-5xl">{title}</h2>{children}</div></section>;
 }
 
 function Cards({ items }: { items: [string, string, React.ReactNode?][] }) {
   return <div className="mt-4 grid gap-4 md:grid-cols-2 lg:grid-cols-3">{items.map(([title, text, icon]) =>
     <div key={title} className="rounded-[2rem] border border-white/10 bg-white/[0.06] p-4 shadow-xl">{icon}
-      <h3 className="mt-2 text-lg font-black text-amber-200">{title}</h3><p className="mt-2 leading-5 text-slate-300">{text}</p></div>)}</div>;
+      <h3 className="mt-2 text-lg font-bold text-amber-200">{title}</h3><p className="mt-2 leading-5 text-slate-300">{text}</p></div>)}</div>;
 }
 
 function IdentityAndBuild() {
   const tech = [["Frontend", "React/Next.js for the public site, marketplace pages, seller dashboard, admin panel, and mobile layout.", <MonitorSmartphone className="h-9 w-9 text-amber-200" key="a" />], ["Database", "PostgreSQL through Supabase or Neon for users, sellers, listings, images, orders, messages, and moderation.", <Database className="h-9 w-9 text-amber-200" key="b" />], ["Login System", "Supabase Auth, Clerk, or Auth.js for buyers, sellers, admins, dashboards, and permissions.", <LockKeyhole className="h-9 w-9 text-amber-200" key="c" />], ["Image Uploads", "Cloudinary, Supabase Storage, or S3-compatible storage for product photos and homepage artwork.", <UploadCloud className="h-9 w-9 text-amber-200" key="d" />], ["Payments", "Stripe Connect first for marketplace payment splitting and seller payouts; PayPal Commerce later.", <Gem className="h-9 w-9 text-amber-200" key="e" />], ["Admin Control", "Moderation queue, listing approval, seller flags, disputes, refunds, and prohibited item controls.", <ShieldCheck className="h-9 w-9 text-amber-200" key="f" />]] as [string, string, React.ReactNode][];
-  return <><Section id="identity" eyebrow="Official Identity System" title="The permanent face of the harbor."><p className="mt-6 max-w-4xl text-lg leading-8 text-slate-300">A cinematic maritime marketplace identity built around discovery, mystery, forgotten valuables, and trustworthy seller culture.</p><div className="mt-8 flex flex-wrap gap-4">{brandButtons.map((button) => <button key={button} className="rounded-full border border-amber-200/20 bg-gradient-to-br from-slate-950 to-cyan-950 px-6 py-4 font-black text-amber-100 shadow-xl transition hover:scale-[1.03] hover:border-amber-200/40">{button}</button>)}</div></Section><Section id="build" eyebrow="Marketplace V2 Build Plan" title="The real engine underneath the Treasure deck."><Cards items={tech} /></Section></>;
+  return <><Section id="identity" eyebrow="Official Identity System" title="The permanent face of the harbor."><p className="mt-6 max-w-4xl text-lg leading-8 text-slate-300">A cinematic maritime marketplace identity built around discovery, mystery, forgotten valuables, and trustworthy seller culture.</p><div className="mt-8 flex flex-wrap gap-4">{brandButtons.map((button) => <button key={button} className="rounded-full border border-amber-200/20 bg-gradient-to-br from-slate-950 to-cyan-950 px-6 py-4 font-bold text-amber-100 shadow-xl transition hover:scale-[1.03] hover:border-amber-200/40">{button}</button>)}</div></Section><Section id="build" eyebrow="Marketplace V2 Build Plan" title="The real engine underneath the Treasure deck."><Cards items={tech} /></Section></>;
 }
 
 function SellerInviteForm() {
@@ -1313,11 +1313,11 @@ function SellerInviteForm() {
       className="scroll-mt-24 bg-gradient-to-b from-cyan-950 to-slate-950 px-4 py-12 text-white sm:px-6 lg:px-8"
     >
       <div className="mx-auto max-w-5xl rounded-[2rem] border border-white/10 bg-white/[0.06] p-6 shadow-2xl sm:p-8 lg:p-10">
-        <p className="text-sm font-black uppercase tracking-[0.3em] text-amber-200">
+        <p className="text-sm font-bold uppercase tracking-[0.3em] text-amber-200">
           Seller Harbor Intake
         </p>
 
-        <h2 className="mt-3 text-4xl font-black tracking-tight sm:text-5xl">
+        <h2 className="mt-3 text-4xl font-bold tracking-tight sm:text-5xl">
           Apply to become an early harbor seller.
         </h2>
 
@@ -1381,7 +1381,7 @@ function SellerInviteForm() {
             <button
               type="submit"
               disabled={saving}
-              className="rounded-full bg-amber-300 px-8 py-4 font-black text-slate-950 shadow-lg shadow-amber-300/20 transition hover:-translate-y-1 hover:bg-amber-200"
+              className="rounded-full bg-amber-300 px-8 py-4 font-bold text-slate-950 shadow-lg shadow-amber-300/20 transition hover:-translate-y-1 hover:bg-amber-200"
             >
               {saving ? "Submitting..." : "Submit Harbor Application"}
             </button>
@@ -1408,11 +1408,11 @@ function About() {
   return (
     <section id="about" className="bg-slate-950 px-4 py-20 text-white sm:px-6 lg:px-8">
       <div className="mx-auto max-w-5xl rounded-[2rem] border border-white/10 bg-white/[0.06] p-8 shadow-xl">
-        <p className="text-sm font-black uppercase tracking-[0.3em] text-amber-200">
+        <p className="text-sm font-bold uppercase tracking-[0.3em] text-amber-200">
           About the Harbor
         </p>
 
-        <h2 className="mt-3 text-4xl font-black tracking-tight sm:text-5xl">
+        <h2 className="mt-3 text-4xl font-bold tracking-tight sm:text-5xl">
           Built for useful junk, rare finds, and honest treasure.
         </h2>
 

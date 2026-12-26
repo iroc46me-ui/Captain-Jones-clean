@@ -1,4 +1,4 @@
-﻿import Link from "next/link";
+import Link from "next/link";
 import HarborWatchButton from "./HarborWatchButton";
 
 export type TreasureCardItem = {
@@ -25,7 +25,7 @@ export default function TreasureCard({
     <article
       className={`
         group relative overflow-visible rounded-[2rem] border [text-shadow:none]
-        bg-slate-950/35 p-3 backdrop-blur-none
+        bg-slate-950/60 p-3 backdrop-blur-none
         transition-all duration-300 ease-out
         hover:-translate-y-3
         ${
@@ -78,25 +78,25 @@ export default function TreasureCard({
           />
         </div>
 
-        <p className="mt-5 text-xs font-black uppercase tracking-[0.22em] text-cyan-200">
+        <p className="mt-5 text-xs font-semibold uppercase tracking-[0.22em] text-cyan-200">
           {item.tag}
         </p>
 
-        <h3 className="mt-2 pr-10 text-xl font-black leading-tight text-white">
+        <h3 className="mt-2 pr-10 text-xl font-bold leading-tight text-white">
           {item.title}
         </h3>
 
         <div className="mt-5 flex flex-col items-start gap-2 sm:flex-row sm:items-center sm:justify-between">
-          <p className="text-3xl font-black text-amber-300">
+          <p className="text-3xl font-bold text-amber-300">
             {item.price}
           </p>
 
-          <span className="inline-block max-w-full break-words rounded-full bg-slate-950/75 px-3 py-1.5 text-[10px] font-bold leading-tight text-slate-100">
+          <span className="inline-block max-w-full break-words rounded-full bg-slate-950/75 px-3 py-1.5 text-[10px] font-semibold leading-tight text-slate-100">
             {item.category}
           </span>
         </div>
 
-        <p className="mt-4 text-sm text-sky-200/80">
+        <p className="mt-4 text-sm text-sky-100">
           Seller: {item.seller}
         </p>
       </Link>
