@@ -170,7 +170,7 @@ const links = [
   { href: "/captains-log", label: "Captain's Log" },
   { href: "/fresh-arrivals", label: "Fresh Arrivals" },
   {
-    href: "https://davey-jones-junkntreasure.printify.me/",
+    href: "/merch",
     label: "Apparel & Merch",
   },
   { href: "/about", label: "About" },
