@@ -2,6 +2,8 @@ name: DJJT Payment Health
 
 on:
   workflow_dispatch:
+  schedule:
+    - cron: '7,37 * * * *'
 
 permissions: {}
 
