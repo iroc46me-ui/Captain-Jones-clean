@@ -45,6 +45,7 @@ export default function ReviewApplications() {
   return <main className="min-h-screen bg-[#071116] px-4 py-8 text-stone-100 sm:px-8">
     <div className="mx-auto max-w-4xl">
       <a href="/" className="text-cyan-300">← Return to Harbor</a>
+      <a href="/admin/order-delivery" className="mt-3 block text-cyan-300">Delivery review →</a>
       <h1 className="mt-4 text-3xl font-bold text-amber-200">Seller applications</h1>
       <p className="mt-2 text-stone-300">Review applications before sellers can publish listings.</p>
       <button disabled={loading || !!busy} onClick={load} className="mt-4 rounded-lg border border-cyan-300/40 px-4 py-2">Refresh</button>

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { ClerkProvider } from "@clerk/nextjs";
 import "./globals.css";
 import HarborNotifications from "./components/HarborNotifications";
@@ -22,7 +23,13 @@ export default function RootLayout({
   return (
     <ClerkProvider>
       <html lang="en">
-        <body>{children}<HarborNotifications /></body>
+        <body>
+          {children}
+          <div className="border-t border-white/10 bg-slate-950 px-4 py-5 text-center text-sm">
+            <Link href="/harbor-fees" className="text-cyan-200 underline">Harbor fees &amp; taxes</Link>
+          </div>
+          <HarborNotifications />
+        </body>
       </html>
     </ClerkProvider>
   );

@@ -17,11 +17,15 @@ type LocalOrder = {
 
 type BuyerOrder = {
   id: string;
+  stripeCheckoutSessionId: string;
   amountCents: number;
   paymentStatus: string;
   shippingStatus: string;
   shippingCarrier: string | null;
   trackingNumber: string | null;
+  deliveryVerifiedAt: string | null;
+  inspectionEndsAt: string | null;
+  buyerReportedProblemAt: string | null;
   createdAt: string;
   listingSlug: string;
   listingTitle: string;
@@ -163,7 +167,7 @@ export default function OrdersPage() {
                   >
                     <div>
                       <p className="text-xs font-semibold uppercase tracking-[0.22em] text-cyan-300">
-                        {order.shippingStatus}
+                        {order.deliveryVerifiedAt ? "Delivery verified" : order.shippingStatus === "DELIVERED" ? "Awaiting verification" : order.shippingStatus === "DESTINATION_REVIEW" ? "Shipping needs review" : order.shippingStatus}
                       </p>
 
                       <h3 className="mt-2 font-serif text-2xl">
@@ -178,6 +182,12 @@ export default function OrdersPage() {
                         Order: {order.id}
                       </p>
 
+                      {order.deliveryVerifiedAt && order.inspectionEndsAt && (
+                        <p className="mt-2 text-sm text-cyan-200">Inspection ends: {new Date(order.inspectionEndsAt).toLocaleString()}</p>
+                      )}
+                      {order.buyerReportedProblemAt && (
+                        <p className="mt-2 text-sm text-amber-200">Problem recorded for review</p>
+                      )}
                       {order.trackingNumber && (
                         <p className="mt-2 text-sm text-stone-300">
                           Tracking: {order.shippingCarrier || "Carrier not specified"} — {order.trackingNumber}
@@ -190,6 +200,12 @@ export default function OrdersPage() {
                         {formatPrice(order.amountCents)}
                       </p>
 
+                      <Link
+                        href={`/order-confirmed?session_id=${encodeURIComponent(order.stripeCheckoutSessionId)}`}
+                        className="rounded-full border border-amber-300/40 px-5 py-2.5 text-sm font-bold text-amber-100"
+                      >
+                        Order Details / Report a Problem
+                      </Link>
                       <Link
                         href={`/listing/${order.listingSlug}`}
                         className="rounded-full border border-cyan-300/30 bg-cyan-300/10 px-5 py-2.5 text-sm font-bold text-cyan-100"
@@ -216,7 +232,8 @@ export default function OrdersPage() {
           <p className="mb-5 text-sm text-stone-400">
             These checkout confirmations are stored on this device.
             They may include guest purchases or purchases also shown
-            in your account history.
+            in your account history. Open order details to verify the
+            purchase. Guest access depends on the original checkout browser.
           </p>
 
           {localOrders.length > 0 ? (
@@ -239,7 +256,7 @@ export default function OrdersPage() {
                       Seller: {order.seller}
                     </p>
 
-                    <p className="mt-1 text-xs text-stone-500">
+                    <p className="mt-1 break-all text-xs text-stone-500">
                       Order: {order.orderId}
                     </p>
                   </div>
@@ -250,10 +267,10 @@ export default function OrdersPage() {
                     </p>
 
                     <Link
-                      href={`/listing/${order.slug}`}
+                      href={`/order-confirmed?session_id=${encodeURIComponent(order.orderId)}`}
                       className="rounded-full border border-cyan-300/30 bg-cyan-300/10 px-5 py-2.5 text-sm font-bold text-cyan-100"
                     >
-                      View Treasure
+                      Order Details / Report a Problem
                     </Link>
                   </div>
                 </article>

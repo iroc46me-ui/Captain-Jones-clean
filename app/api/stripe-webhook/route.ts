@@ -2,6 +2,11 @@ import { NextResponse } from "next/server";
 import Stripe from "stripe";
 import { neon } from "@neondatabase/serverless";
 import { randomUUID } from "node:crypto";
+import { QUOTED_SHIPPING, validQuoteId, validShippingZip, MAX_SHIPPING_PAYMENT_CENTS } from "../../../lib/harbor-shipping-quotes";
+import { getHarborSaleBreakdown } from "../../../lib/harbor-fees";
+import { checkoutShippingDestination, INCLUDED_SHIPPING, DESTINATION_SOURCE, DESTINATION_REVIEW } from "../../../lib/harbor-shipping";
+
+import { riskTypes, testReviewIngestionEnabled, parseRiskEvent } from "../../../lib/harbor-payment-review";
 
 export async function POST(request: Request) {
   const secretKey = process.env.STRIPE_SECRET_KEY;
@@ -64,6 +69,29 @@ export async function POST(request: Request) {
   }
 
   try {
+    // Risk events are additive; never reopen a transfer based on an event's status.
+    if (riskTypes.has(event.type)) {
+      if (!testReviewIngestionEnabled() || event.livemode !== false || event.account) {
+        return NextResponse.json({ error: "Test payment review disabled or event scope invalid." }, { status: 503 });
+      }
+      const risk = await parseRiskEvent(stripe, event);
+      await sql`
+        WITH received AS (
+          INSERT INTO "PaymentRiskEvent" ("eventId", "stripePaymentIntentId", "stripeChargeId",
+            "eventType", "objectId", "objectStatus", "amountCents", "stripeCreatedAt")
+          VALUES (${risk.eventId}, ${risk.paymentIntentId}, ${risk.chargeId}, ${risk.type},
+            ${risk.objectId}, ${risk.status}, ${risk.amountCents}, (to_timestamp(${risk.created}::double precision) AT TIME ZONE 'UTC'))
+          ON CONFLICT ("eventId") DO NOTHING RETURNING "stripePaymentIntentId"
+        )
+        UPDATE "Order" o SET
+          "sellerTransferStatus" = CASE WHEN o."sellerTransferStatus" = 'PENDING' THEN 'ON_HOLD' ELSE o."sellerTransferStatus" END,
+          "updatedAt" = NOW()
+        FROM received r WHERE o."stripePaymentIntentId" = r."stripePaymentIntentId"
+          AND LEFT(o."stripeCheckoutSessionId", 8) = 'cs_test_'
+      `;
+      return NextResponse.json({ received: true });
+    }
+
     if (event.type === "checkout.session.expired") {
       const expired = event.data.object as Stripe.Checkout.Session;
       const reservationId = expired.metadata?.reservationId;
@@ -74,6 +102,7 @@ export async function POST(request: Request) {
   "guestCheckoutTokenHash" = NULL,
   "reservedUntil" = NULL,
   "reservationId" = NULL,
+            "reservedShippingQuoteId" = NULL,
   "stripeCheckoutSessionId" = NULL,
   "updatedAt" = NOW()
           WHERE "reservationId" = ${reservationId} AND "stripeCheckoutSessionId" = ${expired.id}
@@ -207,7 +236,7 @@ const buyerName =
           "sellerId",
         "reservedByUserId",
         "guestCheckoutTokenHash",
-"reservationId"
+"reservationId", "reservedShippingQuoteId", "shippingRevision", "shipping"
         FROM "Listing"
         WHERE "id" = ${listingId}
         LIMIT 1
@@ -284,6 +313,15 @@ listing.reservedByUserId !== buyerUserId ||
         );
       }
 
+      // Capture the exact reservation credential before clearing it. The final
+      // UPDATE also compares this hash, so a changed reservation cannot be used.
+      const guestOrderTokenHash = metadata.checkoutType === "guest"
+        ? String(listing.guestCheckoutTokenHash)
+        : null;
+      if (guestOrderTokenHash !== null && !/^[0-9a-f]{64}$/.test(guestOrderTokenHash)) {
+        return NextResponse.json({ ok: false, error: "Invalid guest reservation credential." }, { status: 409 });
+      }
+
       if (
         !Number.isInteger(priceCents) ||
         priceCents <= 0
@@ -297,9 +335,45 @@ listing.reservedByUserId !== buyerUserId ||
         );
       }
 
+      const quoteId = metadata.shippingQuoteId ?? null;
+      if (quoteId !== (listing.reservedShippingQuoteId ?? null)) {
+        return NextResponse.json({ ok: false, error: "Shipping quote reservation mismatch." }, { status: 409 });
+      }
+      let shippingCents = 0;
+      let quoteZip: string | null = null;
+      if (quoteId !== null) {
+        if (!validQuoteId(quoteId) || !buyerUserId || metadata.checkoutType !== "registered" ||
+            listing.shipping !== QUOTED_SHIPPING || metadata.shippingTerms !== QUOTED_SHIPPING ||
+            session.mode !== "payment" || session.currency !== "usd") {
+          return NextResponse.json({ ok: false, error: "Invalid quoted shipment." }, { status: 409 });
+        }
+        const quotes = await sql`
+          SELECT q."shippingCents", q."destinationZip"
+          FROM "ShippingQuote" q JOIN "Inquiry" i ON i."id" = q."inquiryId"
+          WHERE q."id" = ${quoteId} AND i."listingId" = ${listingId} AND i."sellerId" = ${sellerId}
+            AND i."buyerUserId" = ${buyerUserId} AND q."acceptedAt" IS NOT NULL AND q."supersededAt" IS NULL
+            AND q."listingRevision" = ${listing.shippingRevision} AND q."itemCents" = ${priceCents}
+        `;
+        if (quotes.length !== 1 || !validShippingZip(quotes[0].destinationZip)) {
+          return NextResponse.json({ ok: false, error: "Accepted shipping quote does not match." }, { status: 409 });
+        }
+        shippingCents = Number(quotes[0].shippingCents);
+        quoteZip = quotes[0].destinationZip;
+        const fee = Number(metadata.feePercent);
+        if (!Number.isSafeInteger(shippingCents) || shippingCents < 0 || priceCents + shippingCents > MAX_SHIPPING_PAYMENT_CENTS ||
+            String(priceCents) !== metadata.itemAmountCents || String(shippingCents) !== metadata.shippingAmountCents ||
+            !Number.isInteger(fee) || fee < 0 || fee > 100 || String(fee) !== metadata.feePercent ||
+            getHarborSaleBreakdown(priceCents, shippingCents, 0, fee).harborFeeCents !== harborFeeInCents ||
+            session.amount_total !== priceCents + shippingCents) {
+          return NextResponse.json({ ok: false, error: "Quoted payment amounts do not match." }, { status: 409 });
+        }
+      } else if (metadata.shippingTerms === QUOTED_SHIPPING) {
+        return NextResponse.json({ ok: false, error: "Missing quoted shipping reservation." }, { status: 409 });
+      }
+      const totalCents = priceCents + shippingCents;
       if (
         harborFeeInCents + sellerAmountInCents !==
-        priceCents
+        totalCents
       ) {
         console.error(
           "Marketplace payment split does not match listing price:",
@@ -318,7 +392,7 @@ listing.reservedByUserId !== buyerUserId ||
 
       if (
         session.amount_total !== null &&
-        session.amount_total !== priceCents
+        session.amount_total !== totalCents
       ) {
         console.error(
           "Stripe amount does not match listing price:",
@@ -336,6 +410,17 @@ listing.reservedByUserId !== buyerUserId ||
           { status: 409 }
         );
       }
+
+      // A paid order is recorded even when shipping evidence is missing. Do
+      // not strand payment in an unrecorded reservation or guess from billing.
+      const shippingTerms = quoteId ? QUOTED_SHIPPING : metadata.shippingTerms === INCLUDED_SHIPPING ? INCLUDED_SHIPPING : null;
+      const verifiedDestination = checkoutShippingDestination(session, quoteId ?? undefined);
+      // A mismatched ZIP is a paid-order review hold, not permission to ship.
+      // Stripe retains the original collected evidence; do not expose an
+      // unmatched destination to the seller or substitute the quoted ZIP.
+      const destination = quoteZip && verifiedDestination?.postalCode.slice(0, 5) !== quoteZip ? null : verifiedDestination;
+      const shippingStatus = destination ? "AWAITING_SHIPMENT" : DESTINATION_REVIEW;
+      const transferStatus = destination ? "PENDING" : "ON_HOLD";
 
       const paymentIntentId =
         typeof session.payment_intent === "string"
@@ -357,6 +442,7 @@ listing.reservedByUserId !== buyerUserId ||
             "guestCheckoutTokenHash" = NULL,
             "reservedUntil" = NULL,
             "reservationId" = NULL,
+            "reservedShippingQuoteId" = NULL,
             "stripeCheckoutSessionId" = NULL,
             "updatedAt" = NOW()
           WHERE
@@ -369,8 +455,12 @@ listing.reservedByUserId !== buyerUserId ||
   OR
   (${metadata.checkoutType} = 'registered' AND "guestCheckoutTokenHash" IS NULL)
 )
+            AND "guestCheckoutTokenHash" IS NOT DISTINCT FROM ${guestOrderTokenHash}
             AND "reservationId" = ${reservationId}
             AND "stripeCheckoutSessionId" = ${session.id}
+            AND "reservedShippingQuoteId" IS NOT DISTINCT FROM ${quoteId}
+            AND "priceCents" = ${priceCents}
+            AND (${quoteId}::text IS NULL OR "shippingRevision" = ${listing.shippingRevision ?? null})
           RETURNING
             "id",
             "priceCents"
@@ -383,13 +473,16 @@ listing.reservedByUserId !== buyerUserId ||
 "buyerUserId",
 "buyerEmail",
 "buyerName",
+"guestOrderTokenHash",
 "stripeCheckoutSessionId",
             "stripePaymentIntentId",
-            "amountCents",
+            "amountCents", "shippingQuoteId", "itemAmountCents", "shippingAmountCents",
             "harborFeeInCents",
             "sellerAmountCents",
             "paymentStatus",
             "shippingStatus",
+            "shippingTerms", "shippingDestination", "shippingDestinationSource",
+            "sellerTransferStatus",
             "createdAt",
             "updatedAt"
           )
@@ -400,13 +493,18 @@ listing.reservedByUserId !== buyerUserId ||
 ${buyerUserId},
 ${buyerEmail},
 ${buyerName},
+${guestOrderTokenHash},
 ${session.id},
             ${paymentIntentId},
-            "priceCents",
+            ${totalCents}, ${quoteId}, ${quoteId ? priceCents : null}, ${quoteId ? shippingCents : null},
             ${harborFeeInCents},
             ${sellerAmountInCents},
             'PAID',
-            'AWAITING_SHIPMENT',
+            ${shippingStatus},
+            ${shippingTerms}, ${destination ? JSON.stringify(destination) : null}::jsonb,
+            ${destination ? DESTINATION_SOURCE : null},
+            CASE WHEN EXISTS (SELECT 1 FROM "PaymentRiskEvent" r
+              WHERE r."stripePaymentIntentId" = ${paymentIntentId}) THEN 'ON_HOLD' ELSE ${transferStatus} END,
             NOW(),
             NOW()
           FROM claimed_listing
@@ -452,17 +550,13 @@ if (existingOrders.length > 0) {
     return NextResponse.json({ received: true });
   } catch (error) {
     console.error(
-      "Stripe webhook processing error:",
-      error
+      "Stripe webhook processing error"
     );
 
     return NextResponse.json(
       {
         ok: false,
-        error:
-          error instanceof Error
-            ? error.message
-            : "Webhook processing failed",
+        error: "Webhook processing failed",
       },
       { status: 500 }
     );

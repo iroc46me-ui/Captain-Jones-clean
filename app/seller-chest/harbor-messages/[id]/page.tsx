@@ -1,6 +1,7 @@
     "use client";
 
 import Link from "next/link";
+import HarborShippingQuote from "../../../components/HarborShippingQuote";
 import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
 
@@ -321,6 +322,7 @@ async function sendReply() {
       </section>
 
       <section className="mx-auto max-w-4xl px-6 py-8 sm:px-10 lg:px-16">
+        <HarborShippingQuote inquiryId={inquiryId} />
         <div className="space-y-4">
           {messages.map((message) => (
             <div

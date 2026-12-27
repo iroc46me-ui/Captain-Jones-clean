@@ -1,7 +1,10 @@
 "use client";
 
 import Link from "next/link";
+import { FOUNDING_HARBOR_FEE_PERCENT } from "../../lib/harbor-fees";
 import { useEffect, useMemo, useState } from "react";
+import ShippingDestination from "../components/ShippingDestination";
+import type { ShippingDestination as Destination } from "../../lib/harbor-shipping";
 
 type DatabaseListing = {
   id: string;
@@ -19,13 +22,21 @@ type DatabaseListing = {
 type SellerOrder = {
   id: string;
   amountCents: number;
+  itemAmountCents?: number | null;
+  shippingAmountCents?: number | null;
   harborFeeInCents: number;
   sellerAmountCents: number;
   paymentStatus: string;
   shippingStatus: string;
+  destinationAvailable?: boolean;
+  sellerTransferStatus?: string;
+  paymentReviewRequired?: boolean;
   shippingCarrier?: string | null;
   trackingNumber?: string | null;
   shippedAt?: string | null;
+  deliveryVerifiedAt?: string | null;
+  inspectionEndsAt?: string | null;
+  buyerReportedProblemAt?: string | null;
   createdAt: string;
   listingId: string;
   listingSlug: string;
@@ -33,6 +44,34 @@ type SellerOrder = {
 };
 
 
+
+function SellerDestination({ orderId }: { orderId: string }) {
+  const [destination, setDestination] = useState<Destination | null>(null);
+  const [error, setError] = useState("");
+  const [loading, setLoading] = useState(false);
+  async function reveal() {
+    if (loading) return;
+    setLoading(true);
+    setError("");
+    try {
+      const response = await fetch("/api/seller-orders?destinationFor=" + encodeURIComponent(orderId), { cache: "no-store" });
+      const data = await response.json();
+      if (!response.ok || !data.success || !data.destination) throw new Error("Shipping destination unavailable. Contact Harbor support.");
+      setDestination(data.destination);
+    } catch {
+      setDestination(null);
+      setError("Shipping destination unavailable. Contact Harbor support.");
+    } finally { setLoading(false); }
+  }
+  return <div className="mt-3 min-w-0 rounded-xl border border-white/15 p-3">
+    {destination ? <>
+      <p className="mb-2 text-sm font-semibold text-cyan-200">Ship only to the recorded address</p>
+      <ShippingDestination destination={destination} />
+      <button type="button" className="mt-2 text-sm text-cyan-200" onClick={() => setDestination(null)}>Hide address</button>
+    </> : <button type="button" disabled={loading} className="text-sm font-semibold text-cyan-200 disabled:opacity-50" onClick={reveal}>{loading ? "Loading..." : "View shipping destination"}</button>}
+    {error && <p role="alert" className="mt-2 text-sm text-rose-300">{error}</p>}
+  </div>;
+}
 
 export default function SellerChestPage() {
     const [listings, setListings] = useState<DatabaseListing[]>([]);
@@ -247,10 +286,17 @@ const shippingOrders = useMemo(
     orders.filter(
       (order) =>
         order.paymentStatus === "PAID" &&
-        order.shippingStatus === "AWAITING_SHIPMENT"
+        order.shippingStatus === "AWAITING_SHIPMENT" && order.destinationAvailable === true &&
+        order.sellerTransferStatus === "PENDING" && !order.buyerReportedProblemAt && !order.paymentReviewRequired
     ),
   [orders]
 );
+
+  const reviewOrders = orders.filter((order) => Boolean(order.buyerReportedProblemAt));
+  const shipmentReviewOrders = orders.filter(order => order.paymentStatus === "PAID" &&
+    (order.shippingStatus === "DESTINATION_REVIEW" || (order.shippingStatus === "AWAITING_SHIPMENT" &&
+      (!order.destinationAvailable || order.sellerTransferStatus !== "PENDING" || !!order.buyerReportedProblemAt || !!order.paymentReviewRequired))));
+  const deliveryOrders = orders.filter(order => ["SHIPPED", "DELIVERED"].includes(order.shippingStatus));
 
   const sellerStats = [
     {
@@ -351,8 +397,9 @@ async function markOrderShipped(orderId: string) {
               <div className="mt-3 max-w-lg space-y-1 text-sm text-amber-100">
                 {sellerFee.foundingCrewJoinedAt && <p className="font-bold">Founding Crew Member</p>}
                 <p>Current Harbor selling fee: {sellerFee.feePercent}%</p>
+                <Link href="/harbor-fees" className="inline-block text-cyan-200 underline">Full public fee schedule and taxes</Link>
                 {sellerFee.foundingCrewJoinedAt && !sellerFee.foundingFeeStartsAt && <p>Your three-month promotion begins at official launch.</p>}
-                {sellerFee.foundingFeeEndsAt && sellerFee.feePercent === 3 && <p>Promotional fee ends {new Date(sellerFee.foundingFeeEndsAt).toLocaleDateString("en-US", { timeZone: "UTC" })} (UTC).</p>}
+                {sellerFee.foundingFeeEndsAt && sellerFee.feePercent === FOUNDING_HARBOR_FEE_PERCENT && <p>Promotional fee ends {new Date(sellerFee.foundingFeeEndsAt).toLocaleDateString("en-US", { timeZone: "UTC" })} (UTC).</p>}
               </div>
             )}
 
@@ -572,7 +619,7 @@ async function markOrderShipped(orderId: string) {
     !ordersLoadError &&
     shippingOrders.length === 0 && (
       <p className="mt-4 leading-7 text-stone-400">
-        Sold treasures requiring labels and tracking
+        Sold treasures requiring shipment and tracking
         information will appear here.
       </p>
     )}
@@ -597,6 +644,14 @@ async function markOrderShipped(orderId: string) {
               ${(order.amountCents / 100).toFixed(2)}
             </p>
 
+            {order.itemAmountCents != null && order.shippingAmountCents != null && (
+              <div className="mt-2 space-y-1 break-words text-sm text-stone-300">
+                <p>Item ${(order.itemAmountCents / 100).toFixed(2)} · Agreed shipping ${(order.shippingAmountCents / 100).toFixed(2)}</p>
+                <p>Harbor commission: ${(order.harborFeeInCents / 100).toFixed(2)}</p>
+                <p>Recorded seller proceeds: ${(order.sellerAmountCents / 100).toFixed(2)} (not a completed payout)</p>
+              </div>
+            )}
+            <SellerDestination orderId={order.id} />
             <div className="mt-4 space-y-3">
   <select
     value={shippingCarrier[order.id] || ""}
@@ -644,6 +699,58 @@ async function markOrderShipped(orderId: string) {
         ))}
       </div>
     )}
+
+  {shipmentReviewOrders.length > 0 && (
+    <section className="mt-7 border-t border-amber-300/20 pt-5">
+      <h2 className="font-serif text-xl text-amber-200">Shipment needs Harbor review</h2>
+      <p className="mt-2 text-sm text-stone-300">Do not ship these orders until Harbor resolves the destination or payment hold.</p>
+      <div className="mt-3 space-y-3">{shipmentReviewOrders.map(order => (
+        <div key={order.id} className="min-w-0 break-words rounded-xl border border-amber-300/25 p-3">
+          <p className="font-semibold text-amber-100">{order.listingTitle}</p>
+          <p className="break-all text-xs text-stone-400">{order.id}</p>
+        </div>
+      ))}</div>
+    </section>
+  )}
+
+  {deliveryOrders.length > 0 && (
+    <section className="mt-7 border-t border-cyan-300/20 pt-5">
+      <h2 className="font-serif text-xl text-cyan-200">Shipment and inspection status</h2>
+      <div className="mt-3 space-y-3">
+        {deliveryOrders.map(order => (
+          <div key={order.id} className="min-w-0 break-words rounded-xl border border-cyan-300/20 bg-slate-950/50 p-3">
+            <p className="font-semibold text-amber-100">{order.listingTitle}</p>
+            <p className="mt-1 text-sm text-stone-300">{order.shippingCarrier} — {order.trackingNumber}</p>
+            <p className="mt-2 text-sm">{order.deliveryVerifiedAt && order.inspectionEndsAt
+              ? "Delivery verified. Inspection ends: " + new Date(order.inspectionEndsAt).toLocaleString()
+              : "Awaiting Harbor delivery verification."}</p>
+            {order.paymentReviewRequired && <p className="mt-1 text-sm text-amber-200">Payment under review — contact Harbor before shipping or settlement.</p>}
+            {order.buyerReportedProblemAt && <p className="mt-1 text-sm text-amber-200">Problem reported — under review.</p>}
+            {order.sellerTransferStatus === "RELEASING" && <p className="mt-1 text-sm text-amber-200">Seller transfer being reviewed.</p>}
+            {order.sellerTransferStatus === "TRANSFER_REVIEW" && <p className="mt-1 text-sm text-amber-200">Seller transfer requires review.</p>}
+            {order.sellerTransferStatus === "TRANSFERRED" && <p className="mt-1 text-sm text-emerald-200">Seller transfer recorded — bank payout is separate.</p>}
+          </div>
+        ))}
+      </div>
+    </section>
+  )}
+
+  {reviewOrders.length > 0 && (
+    <section className="mt-7 border-t border-amber-300/20 pt-5">
+      <h2 className="font-serif text-xl text-amber-200">Orders flagged for review</h2>
+      <p className="mt-2 text-sm text-stone-400">
+        A buyer has reported a problem with these orders. Preserve shipment and Harbor conversation records.
+      </p>
+      <div className="mt-3 space-y-3">
+        {reviewOrders.map((order) => (
+          <div key={order.id} className="rounded-xl border border-amber-300/30 bg-slate-950/50 p-3">
+            <p className="break-words font-semibold text-amber-100">{order.listingTitle}</p>
+            <p className="mt-1 break-all text-xs text-stone-400">Order: {order.id}</p>
+          </div>
+        ))}
+      </div>
+    </section>
+  )}
 
   <div className="mt-7 flex flex-wrap gap-3">
   <Link

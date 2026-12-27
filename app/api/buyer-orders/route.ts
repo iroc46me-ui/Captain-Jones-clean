@@ -61,6 +61,7 @@ export async function GET() {
         o."trackingNumber",
         o."shippedAt",
         o."deliveredAt",
+        o."deliveryVerifiedAt",
         o."inspectionEndsAt",
         o."buyerReportedProblemAt",
         o."createdAt",

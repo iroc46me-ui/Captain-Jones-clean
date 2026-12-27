@@ -70,17 +70,20 @@ export async function POST(request: Request) {
         UPDATE "Listing"
         SET
           "status" = 'ACTIVE',
+          "shippingRevision" = "shippingRevision" + 1,
           "updatedAt" = NOW()
         WHERE
           "slug" = ${slug}
           AND "sellerId" = ${sellerRecord.id}
-        RETURNING *
+          AND "status" = 'INACTIVE'
+          AND "reservedUntil" IS NULL AND "reservationId" IS NULL AND "stripeCheckoutSessionId" IS NULL AND "reservedShippingQuoteId" IS NULL
+        RETURNING "id", "slug", "title", "status", "sellerId", "createdAt", "updatedAt"
       `;
 
       if (listings.length === 0) {
         return NextResponse.json(
-          { error: "Listing not found." },
-          { status: 404 }
+          { error: "Listing unavailable, already sold, or reserved for checkout." },
+          { status: 409 }
         );
       }
 
@@ -208,7 +211,7 @@ export async function POST(request: Request) {
           NOW(),
           NOW()
         )
-      RETURNING *
+      RETURNING "id", "slug", "title", "status", "sellerId", "createdAt", "updatedAt", "description", "priceCents", "category", "condition", "shipping", "imageUrl", "imageUrls"
     `;
 
     return NextResponse.json(
@@ -539,17 +542,20 @@ END,
 )::text[]
   ELSE "imageUrls"
 END,
+"shippingRevision" = "shippingRevision" + 1,
 "updatedAt" = NOW()
       WHERE
         "slug" = ${slug}
         AND "sellerId" = ${sellerRecord.id}
-      RETURNING *
+        AND "status" IN ('ACTIVE', 'INACTIVE')
+        AND "reservedUntil" IS NULL AND "reservationId" IS NULL AND "stripeCheckoutSessionId" IS NULL AND "reservedShippingQuoteId" IS NULL
+      RETURNING "id", "slug", "title", "status", "sellerId", "createdAt", "updatedAt", "description", "priceCents", "category", "condition", "shipping", "imageUrl", "imageUrls"
     `;
 
     if (listings.length === 0) {
       return NextResponse.json(
-        { error: "Listing not found." },
-        { status: 404 }
+        { error: "Listing unavailable, already sold, or reserved for checkout." },
+        { status: 409 }
       );
     }
 
@@ -609,17 +615,20 @@ export async function DELETE(request: Request) {
       UPDATE "Listing"
       SET
         "status" = 'INACTIVE',
+        "shippingRevision" = "shippingRevision" + 1,
         "updatedAt" = NOW()
       WHERE
         "slug" = ${slug}
         AND "sellerId" = ${sellerRecord.id}
-      RETURNING *
+        AND "status" = 'ACTIVE'
+        AND "reservedUntil" IS NULL AND "reservationId" IS NULL AND "stripeCheckoutSessionId" IS NULL AND "reservedShippingQuoteId" IS NULL
+      RETURNING "id", "slug", "title", "status", "sellerId", "createdAt", "updatedAt"
     `;
 
     if (listings.length === 0) {
       return NextResponse.json(
-        { error: "Listing not found." },
-        { status: 404 }
+        { error: "Listing unavailable, already sold, or reserved for checkout." },
+        { status: 409 }
       );
     }
 

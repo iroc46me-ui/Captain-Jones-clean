@@ -3,6 +3,9 @@
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
+import { supportedShipping, shippingBlockReason } from "../../lib/harbor-shipping";
+
+import { QUOTED_SHIPPING, validShippingZip, quoteMoney, validQuoteId } from "../../lib/harbor-shipping-quotes";
 
 type CheckoutListing = {
   title: string;
@@ -11,11 +14,16 @@ type CheckoutListing = {
   seller: string;
   category?: string;
   shipping?: string;
+  quoteId?: string;
+  itemCents?: number;
+  shippingCents?: number;
+  destinationZip?: string;
 };
 
 function CheckoutContent() {
   const searchParams = useSearchParams();
   const itemSlug = searchParams.get("item");
+  const quoteId = searchParams.get("quote");
   const cancelReservation = searchParams.get("cancel_reservation");
 
     useEffect(() => {
@@ -52,6 +60,10 @@ sessionStorage.removeItem(
   `djjt-guest-checkout-${cancelReservation}`
 );
 
+        if (quoteId) {
+          window.location.replace(`/checkout?item=${encodeURIComponent(itemSlug || "")}&quote=${encodeURIComponent(quoteId)}`);
+          return;
+        }
         window.history.replaceState(
           null,
           "",
@@ -66,7 +78,7 @@ sessionStorage.removeItem(
     }
 
     void cancelCheckoutReservation();
-  }, [cancelReservation, itemSlug]);
+  }, [cancelReservation, itemSlug, quoteId]);
 
   const [listing, setListing] =
     useState<CheckoutListing | null>(null);
@@ -79,6 +91,8 @@ sessionStorage.removeItem(
 
   useEffect(() => {
     async function loadListing() {
+      setIsReady(false);
+      setListing(null);
       if (!itemSlug) {
         setListing(null);
         setIsReady(true);
@@ -86,6 +100,22 @@ sessionStorage.removeItem(
       }
 
       try {
+        if (quoteId !== null) {
+          if (!validQuoteId(quoteId) || cancelReservation) return;
+          const response = await fetch("/api/harbor-shipping-quotes?quoteId=" + encodeURIComponent(quoteId), { cache: "no-store" });
+          const data = await response.json();
+          const q = data.quote;
+          if (response.ok && q?.id === quoteId && q.slug === itemSlug &&
+              typeof q.title === "string" && typeof q.seller === "string" &&
+              Number.isSafeInteger(q.itemCents) && q.itemCents > 0 &&
+              Number.isSafeInteger(q.shippingCents) && q.shippingCents >= 0 &&
+              validShippingZip(q.destinationZip) && q.shipping === QUOTED_SHIPPING && q.category !== "Local Pickup") {
+            if (!cancelled) setListing({ title: q.title, slug: q.slug, seller: q.seller, category: q.category,
+              price: quoteMoney(q.itemCents), shipping: q.shipping, quoteId: q.id,
+              itemCents: q.itemCents, shippingCents: q.shippingCents, destinationZip: q.destinationZip });
+          }
+          return;
+        }
         const response = await fetch("/api/listings");
 
 const data = await response.json();
@@ -100,6 +130,7 @@ const databaseListing =
       )
     : null;
 
+if (cancelled) return;
 if (databaseListing) {
           setListing({
             title: databaseListing.title,
@@ -118,17 +149,24 @@ if (databaseListing) {
           setListing(null);
         }
       } catch {
-        setListing(null);
+        if (!cancelled) setListing(null);
       } finally {
-        setIsReady(true);
+        if (!cancelled) setIsReady(true);
       }
     }
 
-    loadListing();
-  }, [itemSlug]);
+    let cancelled = false;
+    void loadListing();
+    return () => { cancelled = true; };
+  }, [itemSlug, quoteId, cancelReservation]);
+
+  const canStart = !!listing && listing.slug === itemSlug && !cancelReservation &&
+    (quoteId !== null
+      ? listing.quoteId === quoteId && listing.shipping === QUOTED_SHIPPING && listing.category !== "Local Pickup"
+      : !listing.quoteId && supportedShipping(listing.shipping, listing.category));
 
   async function startStripeCheckout() {
-    if (!listing) return;
+    if (!listing || !canStart) return;
 
     try {
       setIsStartingCheckout(true);
@@ -143,6 +181,7 @@ if (databaseListing) {
           },
           body: JSON.stringify({
             slug: listing.slug,
+            quoteId: listing.quoteId ?? null,
           }),
         }
       );
@@ -170,6 +209,9 @@ if (
     `djjt-guest-checkout-${data.reservationId}`,
     data.guestCheckoutToken
   );
+  if (typeof data.guestSessionId === "string") {
+    sessionStorage.setItem(`djjt-guest-reservation-${data.guestSessionId}`, data.reservationId);
+  }
 }
       window.location.href = data.url;
     } catch (error) {
@@ -268,16 +310,22 @@ if (
                   {listing.price}
                 </span>
               </div>
+              {listing.quoteId && listing.itemCents !== undefined && listing.shippingCents !== undefined && (
+                <div className="mt-4 space-y-3 rounded-xl border border-white/10 p-4 text-sm">
+                  <div className="flex flex-wrap justify-between gap-2"><span>Agreed shipping</span><strong>{quoteMoney(listing.shippingCents)}</strong></div>
+                  <div className="flex flex-wrap justify-between gap-2 border-t border-white/10 pt-3"><span>Subtotal before applicable tax</span><strong>{quoteMoney(listing.itemCents + listing.shippingCents)}</strong></div>
+                  <p className="text-amber-100">Enter a US shipping address with ZIP {listing.destinationZip}. A different ZIP requires review before dispatch.</p>
+                </div>
+              )}
             </>
           ) : (
             <div className="mt-5 rounded-2xl border border-amber-300/20 bg-amber-300/5 p-5">
               <p className="font-semibold text-amber-100">
-                This treasure could not be loaded.
+                {quoteId ? "This accepted shipping quote is unavailable." : "This treasure could not be loaded."}
               </p>
 
               <p className="mt-2 text-sm leading-6 text-stone-400">
-                Return to the Treasure Deck and select
-                the listing again.
+                {quoteId ? "Return to your Harbor conversation for a current accepted quote." : "Return to the Treasure Deck and select the listing again."}
               </p>
             </div>
           )}
@@ -295,14 +343,24 @@ if (
           <p className="mt-4 leading-7 text-stone-400">
             Your selected treasure will be passed to
             Stripe using the listing stored in the
-            marketplace database.
+            marketplace database. The seller handles shipping. For supported shipping, Stripe collects your US delivery address before payment; it is shared privately with the seller for fulfillment.
           </p>
 
+          <div className="mt-4 rounded-xl border border-amber-300/20 p-4 text-sm leading-6 text-stone-200">
+            <p>Applicable tax and any agreed shipping must be shown separately before live payment. Tax calculation is not yet enabled in this development checkout. The displayed item price is not a final tax-inclusive quote.</p>
+            <Link href="/harbor-fees" className="mt-2 inline-block text-cyan-200 underline">View Harbor fees and taxes</Link>
+          </div>
+
+          {listing && !canStart && (
+            <p className="mt-4 rounded-xl border border-amber-300/30 p-3 text-sm text-amber-100">
+              {shippingBlockReason(listing.shipping, listing.category)} Do not send a separate payment outside Harbor.
+            </p>
+          )}
           <button
             type="button"
             onClick={startStripeCheckout}
             disabled={
-              !listing || isStartingCheckout
+              !canStart || isStartingCheckout
             }
             className="mt-6 w-full rounded-full bg-amber-300 px-6 py-3 font-bold text-slate-950 transition hover:bg-amber-200 disabled:cursor-not-allowed disabled:opacity-40"
           >

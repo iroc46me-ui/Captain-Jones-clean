@@ -1,6 +1,10 @@
+import { QUOTED_SHIPPING } from "../../../lib/harbor-shipping-quotes";
 import { NextResponse } from "next/server";
 import { auth } from "@clerk/nextjs/server";
 import { neon } from "@neondatabase/serverless";
+import { DESTINATION_SOURCE, INCLUDED_SHIPPING, parseStoredDestination } from "../../../lib/harbor-shipping";
+
+const privateHeaders = { "Cache-Control": "private, no-store" };
 
 async function getCurrentSellerId(databaseUrl: string) {
   const { userId: clerkUserId } = await auth();
@@ -50,7 +54,7 @@ async function getCurrentSellerId(databaseUrl: string) {
   };
 }
 
-export async function GET() {
+export async function GET(request: Request) {
   try {
     const databaseUrl = process.env.DATABASE_URL;
 
@@ -72,21 +76,53 @@ export async function GET() {
 
     const sql = neon(databaseUrl);
 
+    // Reveal only the exact paid, unheld, unshipped order to its owning seller.
+    // The ordinary seller history never contains street addresses.
+    const destinationFor = new URL(request.url).searchParams.get("destinationFor");
+    if (destinationFor !== null) {
+      if (!destinationFor.trim() || destinationFor.length > 128) return NextResponse.json({ success: false, error: "Invalid order ID." }, { status: 400, headers: privateHeaders });
+      const records = await sql`
+        SELECT "shippingDestination"
+        FROM "Order"
+        WHERE "id" = ${destinationFor} AND "sellerId" = ${sellerResult.sellerId}
+          AND "paymentStatus" = 'PAID' AND "shippingStatus" = 'AWAITING_SHIPMENT'
+          AND "sellerTransferStatus" = 'PENDING' AND "buyerReportedProblemAt" IS NULL
+          AND NOT EXISTS (SELECT 1 FROM "PaymentRiskEvent" r WHERE r."stripePaymentIntentId" = "Order"."stripePaymentIntentId")
+          AND NOT EXISTS (SELECT 1 FROM "OrderRefundAttempt" rf WHERE rf."orderId" = "Order"."id")
+          AND NOT EXISTS (SELECT 1 FROM "OrderPaymentReview" q WHERE q."orderId" = "Order"."id" AND q."action" = 'DISPUTE_OBSERVED')
+          AND "stripeTransferId" IS NULL AND "sellerTransferredAt" IS NULL
+          AND "shippingTerms" IN (${INCLUDED_SHIPPING}, ${QUOTED_SHIPPING})
+          AND "shippingDestinationSource" = ${DESTINATION_SOURCE}
+          AND "shippingDestination" IS NOT NULL
+        LIMIT 1
+      `;
+      const destination = records.length === 1 ? parseStoredDestination(records[0].shippingDestination) : null;
+      if (!destination) return NextResponse.json({ success: false, error: "Shipping destination unavailable. Contact Harbor support." }, { status: 404, headers: privateHeaders });
+      return NextResponse.json({ success: true, destination }, { headers: privateHeaders });
+    }
+
     const orders = await sql`
       SELECT
         o."id",
         o."amountCents",
+        o."itemAmountCents",
+        o."shippingAmountCents",
         o."harborFeeInCents",
         o."sellerAmountCents",
         o."paymentStatus",
         o."shippingStatus",
+        (o."shippingDestination" IS NOT NULL AND o."shippingDestinationSource" IS NOT DISTINCT FROM ${DESTINATION_SOURCE} AND COALESCE(o."shippingTerms" IN (${INCLUDED_SHIPPING}, ${QUOTED_SHIPPING}), false)) AS "destinationAvailable",
         o."shippingCarrier",
         o."trackingNumber",
         o."shippedAt",
 o."deliveredAt",
+        o."deliveryVerifiedAt",
 o."inspectionEndsAt",
 o."buyerReportedProblemAt",
 o."sellerTransferStatus",
+        (EXISTS (SELECT 1 FROM "PaymentRiskEvent" r WHERE r."stripePaymentIntentId" = o."stripePaymentIntentId")
+          OR EXISTS (SELECT 1 FROM "OrderRefundAttempt" rf WHERE rf."orderId" = o."id")
+          OR EXISTS (SELECT 1 FROM "OrderPaymentReview" q WHERE q."orderId" = o."id" AND q."action" = 'DISPUTE_OBSERVED')) AS "paymentReviewRequired",
 o."stripeTransferId",
 o."sellerTransferredAt",
 o."createdAt",
@@ -103,20 +139,14 @@ o."createdAt",
     return NextResponse.json({
       success: true,
       orders,
-    });
+    }, { headers: privateHeaders });
   } catch (error) {
-    console.error(
-      "Seller orders API error:",
-      error
-    );
+    console.error("Seller orders API error");
 
     return NextResponse.json(
       {
         success: false,
-        error:
-          error instanceof Error
-            ? error.message
-            : "Seller orders could not be loaded.",
+        error: "Seller orders could not be loaded.",
       },
       { status: 500 }
     );
@@ -143,6 +173,10 @@ export async function PATCH(request: Request) {
       return sellerResult.response;
     }
 
+    if (request.headers.get("origin") !== new URL(request.url).origin ||
+        !/^application\/json(?:\s*;|$)/i.test(request.headers.get("content-type") || "")) {
+      return NextResponse.json({ success: false, error: "Invalid shipment request." }, { status: 403, headers: privateHeaders });
+    }
     const body = await request.json();
 
     const orderId =
@@ -170,7 +204,7 @@ export async function PATCH(request: Request) {
       );
     }
 
-    if (!shippingCarrier) {
+    if (!shippingCarrier || shippingCarrier.length > 128 || /[\u0000-\u001f\u007f]/.test(shippingCarrier)) {
       return NextResponse.json(
         {
           success: false,
@@ -180,7 +214,7 @@ export async function PATCH(request: Request) {
       );
     }
 
-    if (!trackingNumber) {
+    if (!trackingNumber || trackingNumber.length > 256 || /[\u0000-\u001f\u007f]/.test(trackingNumber)) {
       return NextResponse.json(
         {
           success: false,
@@ -201,7 +235,7 @@ export async function PATCH(request: Request) {
     "buyerReportedProblemAt",
     "sellerTransferStatus"
       FROM "Order"
-      WHERE "id" = ${orderId}
+      WHERE "id" = ${orderId} AND "sellerId" = ${sellerResult.sellerId}
       LIMIT 1
     `;
 
@@ -248,7 +282,15 @@ export async function PATCH(request: Request) {
       WHERE "id" = ${orderId}
         AND "sellerId" = ${sellerResult.sellerId}
         AND "shippingStatus" = 'AWAITING_SHIPMENT'
-         AND "paymentStatus" = 'PAID'
+        AND "paymentStatus" = 'PAID'
+        AND "sellerTransferStatus" = 'PENDING' AND "buyerReportedProblemAt" IS NULL
+          AND NOT EXISTS (SELECT 1 FROM "PaymentRiskEvent" r WHERE r."stripePaymentIntentId" = "Order"."stripePaymentIntentId")
+          AND NOT EXISTS (SELECT 1 FROM "OrderRefundAttempt" rf WHERE rf."orderId" = "Order"."id")
+          AND NOT EXISTS (SELECT 1 FROM "OrderPaymentReview" q WHERE q."orderId" = "Order"."id" AND q."action" = 'DISPUTE_OBSERVED')
+        AND "stripeTransferId" IS NULL AND "sellerTransferredAt" IS NULL
+        AND "shippingTerms" IN (${INCLUDED_SHIPPING}, ${QUOTED_SHIPPING})
+        AND "shippingDestinationSource" = ${DESTINATION_SOURCE}
+        AND "shippingDestination" IS NOT NULL
       RETURNING
         "id",
         "amountCents",
@@ -265,7 +307,7 @@ export async function PATCH(request: Request) {
       return NextResponse.json(
         {
           success: false,
-          error: "Order was already shipped or could not be updated.",
+          error: "Order is not eligible for shipment. Check the destination and any Harbor holds.",
         },
         { status: 409 }
       );
@@ -277,17 +319,13 @@ export async function PATCH(request: Request) {
     });
   } catch (error) {
     console.error(
-      "Seller order update API error:",
-      error
+      "Seller order update API error"
     );
 
     return NextResponse.json(
       {
         success: false,
-        error:
-          error instanceof Error
-            ? error.message
-            : "Order could not be updated.",
+        error: "Order could not be updated.",
       },
       { status: 500 }
     );

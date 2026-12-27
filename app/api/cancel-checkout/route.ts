@@ -62,7 +62,7 @@ if (
     }
     const releasedRows = await sql`
       UPDATE "Listing" SET "reservedByUserId" = NULL, "guestCheckoutTokenHash" = NULL, "reservedUntil" = NULL,
-      "reservationId" = NULL, "stripeCheckoutSessionId" = NULL, "updatedAt" = NOW()
+      "reservationId" = NULL, "reservedShippingQuoteId" = NULL, "stripeCheckoutSessionId" = NULL, "updatedAt" = NOW()
       WHERE "id" = ${String(rows[0].id)} AND "reservationId" = ${reservationId}
       AND "stripeCheckoutSessionId" = ${String(sessionId)} AND "status" = 'ACTIVE'
 RETURNING "id"

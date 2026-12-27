@@ -33,6 +33,7 @@ export default function SellerRulesPage() {
           are expected from everyone offering treasure for sale.
         </p>
 
+        <p className="mt-5 text-stone-300">Review the <Link href="/harbor-fees" className="text-cyan-200 underline">public Harbor fee schedule</Link> before selling. Commission is based on item price plus agreed shipping, not government tax.</p>
         <div className="mt-10 space-y-8">
           <Rule title="Own What You Sell">
             Sellers must own the item or have legal authority to sell it.

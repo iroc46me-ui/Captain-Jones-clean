@@ -1,21 +1,11 @@
 import { NextResponse } from "next/server";
 import { neon } from "@neondatabase/serverless";
 import { ensureUser } from "../../../lib/ensure-user";
-// HARBOR MESSAGE PROTECTION
-// Shared screening for new inquiries and replies.
+import {
+  checkHarborMessage,
+  harborBuyerDisplayName,
+} from "../../../lib/harbor-message-protection";
 
-function checkHarborMessage(message: string): boolean {
-  const outsidePaymentPatterns = [
-    /pay\s+me\s+(directly|outside)/i,
-    /avoid\s+(the\s+)?(website|platform|harbor)\s+fees?/i,
-    /send\s+(me\s+)?money\s+(through|via|on)\s+(venmo|paypal|cash\s?app|zelle)/i,
-    /buy\s+(it\s+)?(from\s+me\s+)?outside\s+(the\s+)?(website|platform|harbor)/i,
-  ];
-
-  return outsidePaymentPatterns.some((pattern) =>
-    pattern.test(message.trim())
-  );
-}
 export async function POST(request: Request) {
   try {
     const databaseUrl = process.env.DATABASE_URL;
@@ -32,7 +22,8 @@ export async function POST(request: Request) {
 
     const { listingSlug, message } = body;
 
-    if (!listingSlug || !message?.trim()) {
+    if (typeof listingSlug !== "string" || !listingSlug.trim() ||
+        typeof message !== "string" || !message.trim()) {
       return NextResponse.json(
         { error: "Listing and message are required." },
         { status: 400 }
@@ -51,7 +42,7 @@ if (possibleViolation) {
         "Keep Your Treasure Dealings Onboard! " +
         "All buyer and seller communications and transactions " +
         "must remain within Harbor's messaging and checkout systems. " +
-        "Please revise your message.",
+        "Remove personal contact details or outside payment links and revise your message.",
       code: "HARBOR_MESSAGE_BLOCKED",
     },
     { status: 400 }
@@ -89,10 +80,7 @@ if (possibleViolation) {
 
     const listing = listings[0];
 
-    const buyerName =
-      user.name?.trim() ||
-      user.email ||
-      "Harbor Buyer";
+    const buyerName = harborBuyerDisplayName(user.name);
 
     const inquiries = await sql`
       INSERT INTO "Inquiry"
@@ -119,7 +107,8 @@ if (possibleViolation) {
           NOW(),
           NOW()
         )
-      RETURNING *
+      RETURNING "id", "listingId", "sellerId", "buyerUserId",
+        "buyerName", "status", "createdAt", "updatedAt"
     `;
 
     const inquiry = inquiries[0];
@@ -247,7 +236,7 @@ export async function GET(request: Request) {
 
       return NextResponse.json({
         success: true,
-        inquiry,
+        inquiry: { ...inquiry, buyerName: harborBuyerDisplayName(inquiry.buyerName) },
         messages,
       });
     }
@@ -296,7 +285,10 @@ export async function GET(request: Request) {
 
       return NextResponse.json({
         success: true,
-        inquiries,
+        inquiries: inquiries.map((inquiry) => ({
+          ...inquiry,
+          buyerName: harborBuyerDisplayName(inquiry.buyerName),
+        })),
       });
     }
 
@@ -328,7 +320,10 @@ export async function GET(request: Request) {
 
       return NextResponse.json({
         success: true,
-        inquiries,
+        inquiries: inquiries.map((inquiry) => ({
+          ...inquiry,
+          buyerName: harborBuyerDisplayName(inquiry.buyerName),
+        })),
       });
     }
 
@@ -370,7 +365,8 @@ export async function PATCH(request: Request) {
 
     const { inquiryId, message } = body;
 
-    if (!inquiryId || !message?.trim()) {
+    if (typeof inquiryId !== "string" || !inquiryId.trim() ||
+        typeof message !== "string" || !message.trim()) {
       return NextResponse.json(
         { error: "Inquiry ID and reply message are required." },
         { status: 400 }
@@ -388,7 +384,7 @@ if (possibleViolation) {
         "Keep Your Treasure Dealings Onboard! " +
         "All buyer and seller communications and transactions " +
         "must remain within Harbor's messaging and checkout systems. " +
-        "Please revise your message.",
+        "Remove personal contact details or outside payment links and revise your message.",
       code: "HARBOR_MESSAGE_BLOCKED",
     },
     { status: 400 }

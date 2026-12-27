@@ -9,6 +9,7 @@ import HarborDivider from "./components/HarborDivider";
 import FeaturedMarketplace from "./components/FeaturedMarketplace";
 import DockmastersNotice from "./components/DockmastersNotice";
 import HarborAlpha from "./components/HarborAlpha";
+import HarborFeeSchedule from "./components/HarborFeeSchedule";
 import HarborWatchButton from "./components/HarborWatchButton";
 import HarborSecrets from "./components/HarborSecrets";
 import ChartOurCourse from "./components/ChartOurCourse";
@@ -173,6 +174,7 @@ const links = [
     href: "/merch",
     label: "Apparel & Merch",
   },
+  { href: "/harbor-fees", label: "Fees & Taxes" },
   { href: "/about", label: "About" },
   { href: "#join", label: "Join" },
 ];
@@ -913,41 +915,8 @@ function HarborFees() {
           No surprises. No hidden reefs.
         </h2>
 
-        <div className="mt-8 space-y-5 text-slate-300">
-
-          <p>
-            &#8226; Harbor keeps a simple percentage from completed sales.
-          </p>
-
-          <p>
-            &#8226; Sellers receive the remainder through approved payment systems.
-          </p>
-
-          <p>
-            &#8226; No listing fees during Harbor Alpha.
-          </p>
-
-          <p>
-            &#8226; Premium seller features may be offered in future voyages.
-          </p>
-
-          <p>
-            &#8226; Fees help support fraud prevention, development, and Harbor operations.
-          </p>
-
-        </div>
-
-        <div className="mt-8 rounded-[2rem] border border-amber-300/20 bg-amber-300/10 p-6">
-
-          <h3 className="font-bold text-amber-200">
-            Harbor Master's Lantern
-          </h3>
-
-          <p className="mt-3 text-slate-200">
-            Treasure belongs to those who discover it.
-            Harbor merely keeps the lanterns lit.
-          </p>
-
+        <div className="mt-8">
+          <HarborFeeSchedule />
         </div>
 
       </div>

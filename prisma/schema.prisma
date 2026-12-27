@@ -18,6 +18,7 @@ model User {
   inquiries   Inquiry[]
   orders      Order[]
   savedSellers SavedSeller[]
+  harborMembership HarborMembership?
 
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
@@ -55,12 +56,15 @@ model Listing {
   imageUrl    String?
   imageUrls   String[] @default([])
   status      String  @default("ACTIVE")
+  shippingRevision Int @default(0)
 
   reservedByUserId String?
   reservedUntil    DateTime?
   reservationId   String?   @unique
     guestCheckoutTokenHash String?
   stripeCheckoutSessionId String?
+  reservedShippingQuoteId String? @unique
+  reservedShippingQuote ShippingQuote? @relation("ReservedShippingQuote", fields: [reservedShippingQuoteId], references: [id], onDelete: Restrict, onUpdate: Cascade)
 
   sellerId String
   seller   Seller @relation(fields: [sellerId], references: [id])
@@ -86,8 +90,16 @@ buyerName  String?
   buyerUserId String?
 buyerUser   User? @relation(fields: [buyerUserId], references: [id])
   
+  // Durable guest access; only the hash survives checkout.
+  guestOrderTokenHash String?
+
   stripeCheckoutSessionId String  @unique
   stripePaymentIntentId   String? @unique
+
+  shippingQuoteId String? @unique
+  shippingQuote ShippingQuote? @relation(fields: [shippingQuoteId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  itemAmountCents Int?
+  shippingAmountCents Int?
 
   amountCents       Int
   harborFeeInCents  Int
@@ -96,18 +108,29 @@ buyerUser   User? @relation(fields: [buyerUserId], references: [id])
   paymentStatus  String @default("PAID")
 shippingStatus String @default("AWAITING_SHIPMENT")
 
+shippingTerms String?
+shippingDestination Json?
+shippingDestinationSource String?
 shippingCarrier String?
 trackingNumber  String?
 shippedAt       DateTime?
 // Delivery and buyer inspection
 deliveredAt             DateTime?
+deliveryVerifiedAt       DateTime?
+deliveryVerifiedByClerkId String?
+deliveryCarrierEvidence  String?
+deliveryDestinationEvidence String?
 inspectionEndsAt        DateTime?
 buyerReportedProblemAt  DateTime?
+buyerProblemDetails     String?
 
 // Seller payment release
 sellerTransferStatus    String    @default("PENDING")
 stripeTransferId        String?   @unique
 sellerTransferredAt     DateTime?
+transferAttempt         SellerTransferAttempt?
+refundAttempt           OrderRefundAttempt?
+paymentReviews          OrderPaymentReview[]
 
 createdAt DateTime @default(now())
 updatedAt DateTime @updatedAt
@@ -134,6 +157,7 @@ buyerName  String
   updatedAt DateTime @updatedAt
 
   messages InquiryMessage[]
+  shippingQuotes ShippingQuote[]
 }
 
 model InquiryMessage {
@@ -181,4 +205,91 @@ model SellerApplication {
   status       String   @default("PENDING")
   reviewedAt   DateTime?
   createdAt    DateTime @default(now())
+}
+
+
+// Independent membership billing; this development record does not confer access.
+model HarborMembership {
+  userId String @id
+  user User @relation(fields: [userId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  attemptId String @unique
+  attemptStartedAt DateTime @default(dbgenerated("(CURRENT_TIMESTAMP AT TIME ZONE 'UTC')"))
+  priceId String
+  origin String
+  stripeCheckoutSessionId String? @unique
+}
+
+model ShippingQuote {
+  id String @id
+  inquiryId String
+  inquiry Inquiry @relation(fields: [inquiryId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  listingRevision Int
+  itemCents Int
+  shippingCents Int
+  destinationZip String
+  createdAt DateTime @default(dbgenerated("(CURRENT_TIMESTAMP AT TIME ZONE 'UTC')"))
+  expiresAt DateTime
+  acceptedAt DateTime?
+  supersededAt DateTime?
+  reservedListing Listing? @relation("ReservedShippingQuote")
+  order Order?
+  // The SQL migration provides a partial unique index for the current quote.
+}
+
+model SellerTransferAttempt {
+  orderId          String   @id
+  order            Order    @relation(fields: [orderId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  attemptId        String   @unique
+  stripeAccountId  String
+  sourceChargeId   String   @unique
+  transferGroup    String   @unique
+  amountCents      Int
+  createdByClerkId String
+  createdAt        DateTime @default(dbgenerated("(CURRENT_TIMESTAMP AT TIME ZONE 'UTC')"))
+  dispatchStartedAt DateTime?
+  reviewCode       String?
+}
+
+model PaymentRiskEvent {
+  eventId               String   @id
+  stripePaymentIntentId String
+  stripeChargeId        String
+  eventType             String
+  objectId              String
+  objectStatus          String?
+  amountCents           Int?
+  stripeCreatedAt       DateTime
+  receivedAt            DateTime @default(dbgenerated("(CURRENT_TIMESTAMP AT TIME ZONE 'UTC')"))
+  @@index([stripePaymentIntentId], map: "PaymentRiskEvent_paymentIntent_idx")
+}
+
+model OrderRefundAttempt {
+  orderId               String   @id
+  order                 Order    @relation(fields: [orderId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  attemptId             String   @unique
+  stripePaymentIntentId String   @unique
+  sourceChargeId        String   @unique
+  amountCents           Int
+  createdByClerkId      String
+  reason                String
+  createdAt             DateTime @default(dbgenerated("(CURRENT_TIMESTAMP AT TIME ZONE 'UTC')"))
+  dispatchStartedAt     DateTime?
+  stripeRefundId        String?  @unique
+  refundStatus          String   @default("CLAIMED")
+  reviewCode            String?
+}
+
+model OrderPaymentReview {
+  id                    String   @id
+  orderId               String
+  order                 Order    @relation(fields: [orderId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  action                String
+  adminClerkId          String
+  reason                String
+  priorProblemAt        DateTime?
+  priorProblemDetails   String?
+  stripeObjectId        String?
+  stripeObjectStatus    String?
+  createdAt             DateTime @default(dbgenerated("(CURRENT_TIMESTAMP AT TIME ZONE 'UTC')"))
+  @@index([orderId], map: "OrderPaymentReview_order_idx")
 }

@@ -33,6 +33,7 @@ export default function TermsPage() {
           purchases, communication, and account conduct.
         </p>
 
+        <p className="mt-5 text-stone-300">See the publicly available <Link href="/harbor-fees" className="text-cyan-200 underline">Harbor fees and taxes</Link> for membership, seller commission, shipping and tax information. Applicable amounts must be disclosed before payment.</p>
         <div className="mt-10 space-y-8">
           <PolicySection title="1. Using the Harbor">
             Davey Jones Junk-N-Treasure provides marketplace tools that allow

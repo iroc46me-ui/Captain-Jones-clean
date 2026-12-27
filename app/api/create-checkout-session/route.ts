@@ -4,8 +4,11 @@ import { neon } from "@neondatabase/serverless";
 import { auth } from "@clerk/nextjs/server";
 import { randomUUID } from "node:crypto";
 import { createGuestCheckoutCredential } from "../../../lib/guest-checkout";
+import { guestOrderCookieName, GUEST_ORDER_COOKIE_AGE_SECONDS } from "../../../lib/harbor-order-access";
 
-import { getHarborFeePercent } from "../../../lib/harbor-fees";
+import { INCLUDED_SHIPPING, supportedShipping, shippingBlockReason } from "../../../lib/harbor-shipping";
+import { QUOTED_SHIPPING, validQuoteId, validShippingZip, MAX_SHIPPING_PAYMENT_CENTS } from "../../../lib/harbor-shipping-quotes";
+import { getHarborFeePercent, getHarborSaleBreakdown } from "../../../lib/harbor-fees";
 const RESERVATION_MINUTES = 35;
 
 export async function POST(request: Request) {
@@ -76,6 +79,15 @@ export async function POST(request: Request) {
       );
     }
 
+    // Live marketplace payments must remain disabled until the accountable
+    // tax calculation, records and remittance workflow has been verified.
+    if (expectedMode === "live") {
+      return NextResponse.json({
+        ok: false, code: "TAX_CONFIGURATION_PENDING",
+        error: "Live purchases are not yet available.",
+      }, { status: 503 });
+    }
+
     if (!databaseUrl) {
       return NextResponse.json(
         {
@@ -93,6 +105,11 @@ export async function POST(request: Request) {
     
 
     const body = await request.json();
+
+    const quoteId = body.quoteId ?? null;
+    if (quoteId !== null && (!validQuoteId(quoteId) || isGuestCheckout)) {
+      return NextResponse.json({ ok: false, error: "An accepted shipping quote requires the signed-in buyer." }, { status: isGuestCheckout ? 401 : 400 });
+    }
 
     const slug =
       typeof body.slug === "string"
@@ -144,18 +161,33 @@ export async function POST(request: Request) {
     // Atomically reserve the treasure.
     // Only one request can successfully claim an available listing.
     const reservationRows = await sql`
-      UPDATE "Listing"
+      UPDATE "Listing" l
       SET
         "reservedByUserId" = ${buyerUserId},
         "guestCheckoutTokenHash" = ${guestCredential?.tokenHash ?? null},
         "reservedUntil" =
           NOW() + (${RESERVATION_MINUTES} * INTERVAL '1 minute'),
         "reservationId" = ${reservationId},
+        "reservedShippingQuoteId" = ${quoteId},
         "stripeCheckoutSessionId" = NULL,
         "updatedAt" = NOW()
       WHERE
         "slug" = ${slug}
         AND "status" = 'ACTIVE'
+        AND (
+          (l."shipping" = ${INCLUDED_SHIPPING} AND ${quoteId}::text IS NULL)
+          OR (l."shipping" = ${QUOTED_SHIPPING} AND ${buyerUserId}::text IS NOT NULL AND EXISTS (
+            SELECT 1 FROM "ShippingQuote" q JOIN "Inquiry" i ON i."id" = q."inquiryId"
+            JOIN "Seller" s ON s."id" = i."sellerId"
+            WHERE q."id" = ${quoteId} AND i."listingId" = l."id" AND i."sellerId" = l."sellerId"
+              AND i."buyerUserId" = ${buyerUserId} AND i."buyerUserId" IS DISTINCT FROM s."userId"
+              AND i."status" = 'OPEN' AND q."acceptedAt" IS NOT NULL AND q."supersededAt" IS NULL
+              AND q."expiresAt" > (CURRENT_TIMESTAMP AT TIME ZONE 'UTC')
+              AND q."listingRevision" = l."shippingRevision" AND q."itemCents" = l."priceCents"
+          ))
+        )
+        AND "category" IS DISTINCT FROM 'Local Pickup'
+        AND "reservationId" IS NULL AND "stripeCheckoutSessionId" IS NULL AND "reservedShippingQuoteId" IS NULL
         AND (
           "reservedUntil" IS NULL
           
@@ -166,7 +198,7 @@ export async function POST(request: Request) {
         "title",
         "priceCents",
         "status",
-        "sellerId"
+        "sellerId", "shipping", "category", "shippingRevision", "reservedShippingQuoteId"
     `;
 
     if (reservationRows.length === 0) {
@@ -176,7 +208,7 @@ export async function POST(request: Request) {
           "status",
           "reservedUntil",
           "reservationId",
-          "stripeCheckoutSessionId"
+          "stripeCheckoutSessionId", "shipping", "category"
         FROM "Listing"
         WHERE "slug" = ${slug}
         LIMIT 1
@@ -218,6 +250,9 @@ export async function POST(request: Request) {
           { status: 400 }
         );
       }
+      if (!supportedShipping(existingReservation.shipping, existingReservation.category) && !(quoteId && existingReservation.shipping === QUOTED_SHIPPING && existingReservation.category !== "Local Pickup")) {
+        return NextResponse.json({ ok: false, code: "FULFILLMENT_UNAVAILABLE", error: shippingBlockReason(existingReservation.shipping, existingReservation.category) }, { status: 409 });
+      }
             if (
         reservationExpired &&
         existingReservationId &&
@@ -256,6 +291,7 @@ export async function POST(request: Request) {
                 "guestCheckoutTokenHash" = NULL,
                 "reservedUntil" = NULL,
                 "reservationId" = NULL,
+                "reservedShippingQuoteId" = NULL,
                 "stripeCheckoutSessionId" = NULL,
                 "updatedAt" = NOW()
               WHERE
@@ -286,6 +322,7 @@ export async function POST(request: Request) {
           );
         }
       }
+      if (quoteId && !existingReservationId) return NextResponse.json({ ok: false, code: "SHIPPING_QUOTE_UNAVAILABLE", error: "Your accepted shipping quote is expired, changed or unavailable." }, { status: 409 });
       return NextResponse.json(
         {
           ok: false,
@@ -310,6 +347,26 @@ export async function POST(request: Request) {
       listingId,
       reservationId,
     };
+
+    let shippingCents = 0;
+    if (quoteId) {
+      if (listing.shipping !== QUOTED_SHIPPING || listing.category === "Local Pickup" || listing.reservedShippingQuoteId !== quoteId) throw new Error("Quote reservation mismatch.");
+      // A fresh snapshot after acquiring the listing lock rejects a quote that
+      // was superseded concurrently with the original reservation statement.
+      const quotes = await sql`
+        SELECT q."shippingCents", q."destinationZip"
+        FROM "ShippingQuote" q JOIN "Inquiry" i ON i."id" = q."inquiryId"
+        WHERE q."id" = ${quoteId} AND i."listingId" = ${listingId} AND i."sellerId" = ${sellerId}
+          AND i."buyerUserId" = ${buyerUserId} AND i."status" = 'OPEN'
+          AND q."supersededAt" IS NULL AND q."acceptedAt" IS NOT NULL
+          AND q."listingRevision" = ${listing.shippingRevision} AND q."itemCents" = ${priceInCents}
+      `;
+      if (quotes.length !== 1 || !validShippingZip(quotes[0].destinationZip)) throw new Error("Accepted shipping quote changed.");
+      shippingCents = Number(quotes[0].shippingCents);
+      if (!Number.isSafeInteger(shippingCents) || shippingCents < 0 || priceInCents + shippingCents > MAX_SHIPPING_PAYMENT_CENTS) throw new Error("Invalid agreed shipping charge.");
+    } else if (!supportedShipping(listing.shipping, listing.category) || listing.reservedShippingQuoteId != null) {
+      throw new Error("Listing requires a supported shipping arrangement.");
+    }
 
     const sellerRows = await sql`
       SELECT
@@ -357,12 +414,11 @@ export async function POST(request: Request) {
       foundingFeeEndsAt: sellerRows[0].foundingFeeEndsAt,
     });
 
-    const harborFeeInCents = Math.round(
-      priceInCents * (feePercent / 100)
-    );
-
-    const sellerAmountInCents =
-      priceInCents - harborFeeInCents;
+    // Test checkout includes any accepted shipping charge. A live tax
+    // amount must come from the verified tax engine, never from the request.
+    const breakdown = getHarborSaleBreakdown(priceInCents, shippingCents, 0, feePercent);
+    const harborFeeInCents = breakdown.harborFeeCents;
+    const sellerAmountInCents = breakdown.sellerProceedsCents;
 
     const stripe = new Stripe(secretKey);
 
@@ -374,6 +430,12 @@ export async function POST(request: Request) {
 if (!origin || !/^https?:\/\/[^/]+$/i.test(origin)) {
   throw new Error("MARKETPLACE_SITE_URL is missing or invalid.");
 }
+
+    // A host-only guest receipt cookie cannot follow a redirect to a different host.
+    // Fail before creating a payable session rather than strand the guest.
+    if (guestCredential && new URL(request.url).origin !== new URL(origin).origin) {
+      throw new Error("Guest checkout must return to the same marketplace origin.");
+    }
 
     const metadata = {
       listingId,
@@ -390,6 +452,8 @@ if (!origin || !/^https?:\/\/[^/]+$/i.test(origin)) {
       sellerAmountInCents:
         String(sellerAmountInCents),
       transferGroup,
+      shippingTerms: quoteId ? QUOTED_SHIPPING : INCLUDED_SHIPPING,
+      ...(quoteId ? { shippingQuoteId: quoteId, itemAmountCents: String(priceInCents), shippingAmountCents: String(shippingCents) } : {}),
     };
 
         stripeSessionCreationAttempted = true;
@@ -397,9 +461,11 @@ if (!origin || !/^https?:\/\/[^/]+$/i.test(origin)) {
     const session =
       await stripe.checkout.sessions.create({
         mode: "payment",
+        ...(quoteId ? { payment_method_types: ["card"] as ("card")[] } : {}),
         client_reference_id: reservationId,
         customer_creation: "always",
 billing_address_collection: "required",
+        shipping_address_collection: { allowed_countries: ["US"] },
         
 
         line_items: [
@@ -418,6 +484,10 @@ billing_address_collection: "required",
 
             quantity: 1,
           },
+          ...(shippingCents > 0 ? [{
+            price_data: { currency: "usd", product_data: { name: "Agreed shipping" }, unit_amount: shippingCents },
+            quantity: 1,
+          }] : []),
         ],
 
         payment_intent_data: {
@@ -433,7 +503,7 @@ billing_address_collection: "required",
 
         cancel_url:
           `${origin}/checkout?item=${encodeURIComponent(listingSlug)}` +
-          `&cancel_reservation=${encodeURIComponent(reservationId)}`,
+          `&cancel_reservation=${encodeURIComponent(reservationId)}` + (quoteId ? `&quote=${encodeURIComponent(quoteId)}` : ""),
 
         
         expires_at:
@@ -453,11 +523,22 @@ billing_address_collection: "required",
       throw new Error("Reservation changed while preparing checkout.");
     }
 
-    return NextResponse.json({
+    const response = NextResponse.json({
       ok: true,
-      url: session.url,...(guestCredential ? { reservationId } : {}),
+      url: session.url,...(guestCredential ? { reservationId, guestSessionId: session.id } : {}),
       ...(guestCredential ? { guestCheckoutToken: guestCredential.token } : {}),
-    });
+    }, { headers: { "Cache-Control": "private, no-store" } });
+
+    if (guestCredential) {
+      response.cookies.set(guestOrderCookieName(session.id), guestCredential.token, {
+        httpOnly: true,
+        secure: process.env.NODE_ENV === "production" || origin.startsWith("https://"),
+        sameSite: "lax",
+        path: "/api/checkout-session",
+        maxAge: GUEST_ORDER_COOKIE_AGE_SECONDS,
+      });
+    }
+    return response;
     } catch (error) {
     let safeToRelease = !stripeSessionCreationAttempted;
 
@@ -502,6 +583,7 @@ billing_address_collection: "required",
             "guestCheckoutTokenHash" = NULL,
             "reservedUntil" = NULL,
             "reservationId" = NULL,
+                "reservedShippingQuoteId" = NULL,
             "stripeCheckoutSessionId" = NULL,
             "updatedAt" = NOW()
           WHERE
