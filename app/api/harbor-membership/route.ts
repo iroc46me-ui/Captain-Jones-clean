@@ -38,7 +38,7 @@ export async function POST(request: Request) {
     const userId = String(user.id);
     const sql = neon(process.env.DATABASE_URL);
     const stripe = new Stripe(config.key, { maxNetworkRetries: 1, timeout: 15000 });
-    let row;
+    let row: Record<string, any>;
     if (body.action === "manage") {
       const rows = await sql`SELECT *, EXTRACT(EPOCH FROM ("attemptStartedAt" AT TIME ZONE 'UTC')) * 1000 AS "attemptStartedMs" FROM "HarborMembership" WHERE "userId" = ${userId} LIMIT 1`;
       row = rows[0];

@@ -45,7 +45,7 @@ const reconcileReady = `(o."sellerTransferStatus" = 'TRANSFER_REVIEW' OR
 const joins = `FROM "Order" o JOIN "Seller" s ON s."id" = o."sellerId"
   JOIN "Listing" l ON l."id" = o."listingId"
   LEFT JOIN "SellerTransferAttempt" a ON a."orderId" = o."id"`;
-type Sql = ReturnType<typeof neon>;
+type Sql = ReturnType<typeof neon<false, false>>;
 function validId(value: unknown): value is string {
   return typeof value === "string" && /^[a-zA-Z0-9_-]{1,128}$/.test(value);
 }

@@ -8,7 +8,7 @@ import { testReviewActionsEnabled, cleanOriginalPayment, readOriginalPayment, re
   type ReviewOrder, type RefundAttempt } from "../../../../lib/harbor-payment-review";
 
 const reply = (body: object, status = 200) => NextResponse.json(body, {status, headers: {"Cache-Control":"private, no-store"}});
-type Sql = ReturnType<typeof neon>;
+type Sql = ReturnType<typeof neon<false, false>>;
 const utc = "(statement_timestamp() AT TIME ZONE 'UTC')";
 const testOrder = `LEFT(o."stripeCheckoutSessionId",8) = 'cs_test_' AND o."stripePaymentIntentId" IS NOT NULL`;
 const noRisk = `NOT EXISTS (SELECT 1 FROM "PaymentRiskEvent" r WHERE r."stripePaymentIntentId" = o."stripePaymentIntentId")
