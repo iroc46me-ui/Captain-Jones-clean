@@ -65,3 +65,70 @@ test("unknown revenue prevents verified earnings", () => {
 test("verified zero expenses remain valid", () => {
   assert.equal(subtractAccountingAmounts(300, 0), 300);
 });
+
+const { calculateAccountingPeriod } =
+  await import("../lib/harbor-accounting.ts");
+
+const period = {
+  mode: "test",
+  complete: true,
+  commissionRevenueCents: 10000,
+  membershipRevenueCents: 3000,
+  stripeExpenseCents: 3500,
+  operatingExpenseCents: 2000,
+  platformLossCents: 0,
+  sellerLiabilityCents: 30000,
+  taxLiabilityCents: 0
+};
+
+test("consolidated accounting separates liabilities", () => {
+  const result = calculateAccountingPeriod(period);
+  assert.equal(result.revenueCents, 13000);
+  assert.equal(result.expenseCents, 5500);
+  assert.equal(result.netEarningsCents, 7500);
+  assert.equal(result.sellerLiabilityCents, 30000);
+  assert.equal(result.reconciled, true);
+});
+
+test("incomplete reconciliation prevents verified earnings", () => {
+  const result = calculateAccountingPeriod({
+    ...period, complete: false
+  });
+  assert.equal(result.netEarningsCents, null);
+  assert.equal(result.reconciled, false);
+});
+
+test("unknown financial inputs prevent verified earnings", () => {
+  for (const field of Object.keys(period).filter(
+    key => key.endsWith("Cents")
+  )) {
+    const result = calculateAccountingPeriod({
+      ...period, [field]: null
+    });
+    assert.equal(result.netEarningsCents, null);
+    assert.equal(result.reconciled, false);
+  }
+});
+
+test("financial losses reduce net earnings", () => {
+  const result = calculateAccountingPeriod({
+    ...period, platformLossCents: 10000
+  });
+  assert.equal(result.netEarningsCents, -2500);
+});
+
+test("test accounting remains identified as test", () => {
+  assert.equal(calculateAccountingPeriod(period).mode, "test");
+});
+
+test("invalid financial environment is rejected", () => {
+  assert.throws(() => calculateAccountingPeriod({
+    ...period, mode: "mixed"
+  }));
+});
+
+test("invalid reconciliation status is rejected", () => {
+  assert.throws(() => calculateAccountingPeriod({
+    ...period, complete: "true"
+  }));
+});
