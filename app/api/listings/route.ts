@@ -255,6 +255,15 @@ export async function GET(request: Request) {
       url.searchParams.get("includeInactive") === "true";
 
     if (!includeInactive) {
+      const requestedSellerId = url.searchParams.get("sellerId");
+      const publicSellers = requestedSellerId
+        ? await sql`
+            SELECT "id", "name", "harborArtworkId"
+            FROM "Seller"
+            WHERE "id" = ${requestedSellerId}
+            LIMIT 1
+          `
+        : [];
       const listings = await sql`
         SELECT
           l."id",
@@ -275,12 +284,15 @@ s."name" AS "seller"
         JOIN "Seller" s
           ON s."id" = l."sellerId"
         WHERE l."status" = 'ACTIVE'
+          AND (${requestedSellerId}::text IS NULL
+            OR l."sellerId" = ${requestedSellerId})
         ORDER BY l."createdAt" DESC
       `;
 
       return NextResponse.json({
         success: true,
         listings,
+        seller: publicSellers[0] ?? null,
       });
     }
 

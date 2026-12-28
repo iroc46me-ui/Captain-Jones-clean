@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import ClaimYourHarbor from "../components/ClaimYourHarbor";
 import { FOUNDING_HARBOR_FEE_PERCENT } from "../../lib/harbor-fees";
 import { useEffect, useMemo, useState } from "react";
 import ShippingDestination from "../components/ShippingDestination";
@@ -384,6 +385,7 @@ async function markOrderShipped(orderId: string) {
             <h1 className="mt-2 font-serif text-4xl font-semibold text-amber-200 sm:text-5xl">
               Seller Chest
             </h1>
+            <ClaimYourHarbor />
 
             <p className="mt-3 max-w-2xl leading-7 text-stone-300">
               Manage listings, prepare shipments and keep track

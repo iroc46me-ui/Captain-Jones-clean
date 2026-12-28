@@ -3,6 +3,7 @@
 
 import Link from "next/link";
 import { getSellerById } from "../../../lib/sellers";
+import { getHarborArtwork } from "../../../lib/harbor-artwork";
 import { useParams } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
 
@@ -41,7 +42,20 @@ function TreasureCollection({
 export default function SellerStorefrontPage() {
   const params = useParams();
   const sellerId = params.sellerId as string;
-  const personalized = sellerId === "daveys-workshop";
+  const [artworkId, setArtworkId] = useState<string | null>(null);
+  const artwork = getHarborArtwork(artworkId ?? "");
+  const personalized = Boolean(artwork) ||
+    (artworkId === null && sellerId === "daveys-workshop");
+
+  const backgroundImage = artwork
+    ? `url("${artwork.image}")`
+    : artworkId === "standard"
+      ? "none"
+      : sellerId === "old-harbor-finds"
+        ? "url('/old-harbor-finds-background.png')"
+        : sellerId === "daveys-workshop"
+          ? "url('/daveys-workshop-background.png')"
+          : "none";
 
   const [listings, setListings] = useState<Listing[]>([]);
   const [sellerName, setSellerName] = useState("");
@@ -54,7 +68,7 @@ export default function SellerStorefrontPage() {
         setLoading(true);
         setError("");
 
-        const response = await fetch("/api/listings", {
+        const response = await fetch("/api/listings?sellerId=" + encodeURIComponent(sellerId), {
           cache: "no-store",
         });
 
@@ -73,8 +87,9 @@ export default function SellerStorefrontPage() {
         );
 
         setListings(sellerListings);
+        setArtworkId(data.seller?.harborArtworkId ?? null);
         setSellerName(
-  sellerListings[0]?.seller || getSellerById(sellerId)?.name || ""
+  data.seller?.name || sellerListings[0]?.seller || getSellerById(sellerId)?.name || ""
 );
       } catch (err) {
         setError(
@@ -96,12 +111,7 @@ export default function SellerStorefrontPage() {
     <main
   className="min-h-screen bg-[#071116] bg-cover bg-center bg-scroll sm:bg-fixed bg-no-repeat px-4 py-8 sm:px-6 sm:py-12 text-stone-100"
   style={{
-    backgroundImage:
-  sellerId === "old-harbor-finds"
-    ? "url('/old-harbor-finds-background.png')"
-    : sellerId === "daveys-workshop"
-      ? "url('/daveys-workshop-background.png')"
-      : "none",
+    backgroundImage,
   }}
 >
       <div className="mx-auto max-w-6xl">
