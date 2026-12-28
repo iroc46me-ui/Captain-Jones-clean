@@ -1247,6 +1247,7 @@ function IdentityAndBuild() {
 }
 
 function SellerInviteForm() {
+  const enrollmentOpen = process.env.NEXT_PUBLIC_ENABLE_SELLER_ENROLLMENT === "true";
   const { isLoaded, isSignedIn, userId } = useAuth();
   const [application, setApplication] = useState<{ sellerId?: string | null; status?: string | null } | null>(null);
   const [loading, setLoading] = useState(true);
@@ -1305,7 +1306,7 @@ function SellerInviteForm() {
         </p>
 
         <h2 className="mt-3 text-4xl font-bold tracking-tight sm:text-5xl">
-          Apply to become an early harbor seller.
+          {enrollmentOpen ? "Apply to become an early harbor seller." : "Prepare to join the Harbor."}
         </h2>
 
         <p className="mt-4 max-w-4xl text-lg leading-7 text-slate-300">
@@ -1317,7 +1318,11 @@ function SellerInviteForm() {
         {!isLoaded || loading ? <p className="mt-6">Loading...</p> :
           !isSignedIn ? (
             <div className="mt-6 flex flex-wrap gap-3">
-              <a className="rounded-full bg-amber-300 px-6 py-3 font-bold text-slate-950" href="/sign-up?redirect_url=%2F%23join">Create an account</a>
+              {enrollmentOpen ? (
+                <a className="rounded-full bg-amber-300 px-6 py-3 font-bold text-slate-950" href="/sign-up?redirect_url=%2F%23join">Create an account</a>
+              ) : (
+                <p className="w-full text-amber-100">New registrations and seller applications will open at launch.</p>
+              )}
               <a className="rounded-full border border-amber-300 px-6 py-3 font-bold" href="/sign-in?redirect_url=%2F%23join">Sign in</a>
             </div>
           ) : application?.sellerId ? (
@@ -1326,7 +1331,11 @@ function SellerInviteForm() {
             <p className="mt-6 rounded-xl border border-amber-300/40 p-4 text-amber-100" role="status">
               {application.status === "PENDING" ? "Your application is awaiting manual review." : application.status === "REJECTED" ? "Your application was not approved. Contact the Harbor if you have questions." : "Your application has been reviewed. Refresh to check your account."}
             </p>
-          ) : error && error.includes("Refresh to try again") ? null : (
+          ) : error && error.includes("Refresh to try again") ? null : !enrollmentOpen ? (
+            <p className="mt-6 rounded-xl border border-amber-300/40 p-4 text-amber-100" role="status">
+              New seller applications will open at launch.
+            </p>
+          ) : (
         <form onSubmit={handleSubmit} className="mt-8">
           <div className="grid gap-4 md:grid-cols-2">
             <input
