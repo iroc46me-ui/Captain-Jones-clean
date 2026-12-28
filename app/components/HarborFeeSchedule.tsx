@@ -7,7 +7,7 @@ import { HARBOR_MEMBERSHIP_MONTHLY_CENTS } from "../../lib/harbor-membership";
 
 const money = (cents: number) => new Intl.NumberFormat("en-US", {
   style: "currency", currency: "USD",
-}).format(cents);
+}).format(cents / 100);
 
 export default function HarborFeeSchedule({ detailed = false }: { detailed?: boolean }) {
   const example = getHarborSaleBreakdown(10000, 1000, 800, STANDARD_HARBOR_FEE_PERCENT);
@@ -19,7 +19,7 @@ export default function HarborFeeSchedule({ detailed = false }: { detailed?: boo
       <dl className="divide-y divide-white/10 rounded-2xl border border-white/10 bg-slate-950/55 px-4 sm:px-6">
         {[
           ["Public browsing and guest purchases", "No membership fee"],
-          ["Registered buyer or seller", money(HARBOR_MEMBERSHIP_MONTHLY_CENTS / 100) + " / month"],
+          ["Registered buyer or seller", money(HARBOR_MEMBERSHIP_MONTHLY_CENTS) + " / month"],
           ["Founding Crew seller promotion", FOUNDING_HARBOR_FEE_PERCENT + "% for " + FOUNDING_PROMOTION_MONTHS + " months"],
           ["Standard seller commission", STANDARD_HARBOR_FEE_PERCENT + "%"],
           ["Commission cap", "None"],
