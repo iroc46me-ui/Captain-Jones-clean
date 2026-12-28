@@ -18,7 +18,7 @@ type Listing = {
   seller: string;
 };
 
-/* DJJT-45: Optional personalized Harbor presentation. */
+/* DJJT-46: Artwork-first personalized Harbor presentation. */
 function TreasureCollection({
   personalized,
   children,
@@ -29,9 +29,9 @@ function TreasureCollection({
   if (!personalized) return <>{children}</>;
 
   return (
-    <details className="mt-6 rounded-2xl border border-amber-300/40 bg-slate-950/80 p-4 sm:p-6">
+    <details className="group mt-6 rounded-2xl border border-amber-300/40 bg-slate-950/80 p-2 open:p-4 sm:open:p-6">
       <summary className="cursor-pointer rounded-xl px-3 py-4 text-center text-lg font-bold text-amber-200 hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber-300">
-        Explore or Close My Treasures
+        <span className="group-open:hidden">Explore My Treasures</span><span className="hidden group-open:inline">Close Treasure Collection</span>
       </summary>
       {children}
     </details>
@@ -94,7 +94,7 @@ export default function SellerStorefrontPage() {
 
   return (
     <main
-  className="min-h-screen bg-[#071116] bg-cover bg-center bg-fixed bg-no-repeat px-6 py-12 text-stone-100"
+  className="min-h-screen bg-[#071116] bg-cover bg-center bg-scroll sm:bg-fixed bg-no-repeat px-4 py-8 sm:px-6 sm:py-12 text-stone-100"
   style={{
     backgroundImage:
   sellerId === "old-harbor-finds"
@@ -109,7 +109,7 @@ export default function SellerStorefrontPage() {
           href="/harbor-sellers"
           className="text-sm font-bold text-cyan-300 hover:text-cyan-100"
         >
-          â† Back to The Crew&apos;s Nest
+          &#8592; Back to The Crew&apos;s Nest
         </Link>
 
         <p className="mt-10 text-sm font-bold uppercase tracking-[0.25em] text-cyan-300">
@@ -130,15 +130,7 @@ export default function SellerStorefrontPage() {
           <p className="mt-8 text-red-300">{error}</p>
         )}
 
-                {personalized && (
-          <section className="mt-6 overflow-hidden rounded-2xl border border-amber-300/30 bg-slate-950/20">
-            <img
-              src="/daveys-workshop-background.png"
-              alt="The personalized environment of Davey's Workshop"
-              className="block h-auto max-h-[75svh] w-full object-contain"
-            />
-          </section>
-        )}
+                {personalized && <div aria-hidden="true" className="min-h-[38svh] sm:min-h-[48svh]" />}
 
         <TreasureCollection personalized={personalized}>
         {!loading && !error && listings.length === 0 && (
