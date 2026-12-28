@@ -205,7 +205,7 @@ const links = [
             </a>
           ))}
           <Show when="signed-out">
-            <a href="/sign-up" className={navLink}>Sign Up</a>
+            {process.env.NEXT_PUBLIC_ENABLE_SELLER_ENROLLMENT === "true" && (<a href="/sign-up" className={navLink}>Sign Up</a>)}
             <a href="/sign-in" className={navLink}>Sign In</a>
           </Show>
           <Show when="signed-in">
@@ -253,7 +253,7 @@ const links = [
               </a>
             ))}
             <Show when="signed-out">
-              <a href="/sign-up" className={navLink} onClick={() => setMenuOpen(false)}>Sign Up</a>
+              {process.env.NEXT_PUBLIC_ENABLE_SELLER_ENROLLMENT === "true" && (<a href="/sign-up" className={navLink} onClick={() => setMenuOpen(false)}>Sign Up</a>)}
               <a href="/sign-in" className={navLink} onClick={() => setMenuOpen(false)}>Sign In</a>
             </Show>
             <Show when="signed-in">
