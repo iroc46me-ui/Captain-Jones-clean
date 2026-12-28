@@ -192,7 +192,15 @@ const links = [
 
         <nav className="hidden min-w-0 flex-wrap items-center justify-end gap-1 xl:flex">
           {links.map((link) => (
-            <a key={link.href + link.label} href={link.href} className={navLink}>
+            <a key={link.href + link.label} href={link.href} className={navLink}
+              onClick={(event) => {
+                if (link.label !== "Sell Your Treasure") return;
+                const target = document.getElementById("join");
+                if (!target) return;
+                event.preventDefault();
+                target.scrollIntoView({ behavior: "instant", block: "start" });
+                window.history.pushState(null, "", "#join");
+              }}>
               {link.label}
             </a>
           ))}
@@ -229,7 +237,17 @@ const links = [
                 key={link.href + link.label}
                 href={link.href}
                 className={navLink}
-                onClick={() => setMenuOpen(false)}
+                onClick={(event) => {
+                  setMenuOpen(false);
+                  if (link.label !== "Sell Your Treasure") return;
+                  const target = document.getElementById("join");
+                  if (!target) return;
+                  event.preventDefault();
+                  requestAnimationFrame(() => {
+                    target.scrollIntoView({ behavior: "instant", block: "start" });
+                    window.history.pushState(null, "", "#join");
+                  });
+                }}
               >
                 {link.label}
               </a>
