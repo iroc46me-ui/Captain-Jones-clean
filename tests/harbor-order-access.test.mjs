@@ -144,7 +144,7 @@ test("guest receipt access and problem recording use the existing checkout and O
       assert.equal(response.headers.get("cache-control"), "private, no-store");
       assert.equal(state.stripeCalls[0][0], "create");
     });
-    await t.test("new checkout charges 8% only during the founding promotion and 10% otherwise, without a commission cap", async () => {
+    await t.test("new checkout honors permanent 8% founding commission and 10% otherwise, without a commission cap", async () => {
       const now = Date.now();
       const past = new Date(now - 86_400_000 * 2).toISOString();
       const future = new Date(now + 86_400_000 * 30).toISOString();
@@ -152,7 +152,8 @@ test("guest receipt access and problem recording use the existing checkout and O
       for (const [dates, priceCents, rate, expectedFee] of [
         [{}, 5000, 10, 500],
         [promotion, 5000, 8, 400],
-        [{ ...promotion, foundingFeeEndsAt: new Date(now - 86_400_000).toISOString() }, 5000, 10, 500],
+        [{ ...promotion, foundingFeeEndsAt: new Date(now - 86_400_000).toISOString() }, 5000, 8, 400],
+        [{ ...promotion, foundingFeeEndsAt: null }, 5000, 8, 400],
         [{}, 1_000_000, 10, 100_000],
         [promotion, 1_000_000, 8, 80_000],
         [{}, 1999, 10, 200],

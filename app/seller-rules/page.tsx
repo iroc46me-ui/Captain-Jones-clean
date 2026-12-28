@@ -34,6 +34,7 @@ export default function SellerRulesPage() {
         </p>
 
         <p className="mt-5 text-stone-300">Review the <Link href="/harbor-fees" className="text-cyan-200 underline">public Harbor fee schedule</Link> before selling. Commission is based on item price plus agreed shipping, not government tax.</p>
+        <p className="mt-5 text-stone-300">Approved Founding Crew sellers receive a permanent, nontransferable 8% selling commission for the lifetime of Davey Jones Junk-N-Treasure. Eligibility is limited to approved prelaunch sellers and sellers approved within the first 90 days following official launch. The commission benefit begins no earlier than launch. Future standard commission or other fee changes do not alter this protected 8% rate.</p>
         <div className="mt-10 space-y-8">
           <Rule title="Own What You Sell">
             Sellers must own the item or have legal authority to sell it.

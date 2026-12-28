@@ -2,7 +2,7 @@
 
 - One $3 USD recurring monthly membership per registered User, regardless of buyer/seller role.
 - Public browsing and guest purchases remain membership-free.
-- Approved founding sellers retain the existing 90-day enrollment window and three-calendar-month introductory 8% commission; standard 10% thereafter, uncapped, calculated on item + agreed shipping. No lifetime rate guarantee. No change to historical order amounts.
+- Approved founding sellers retain the existing 90-day enrollment window and permanent 8% commission for the lifetime of DJJT; standard 10% for other sellers, uncapped, calculated on item + agreed shipping. The founding commission benefit is nontransferable. No change to historical order amounts.
 - Member-only use of the future puzzle/hunt/reward systems is intended. The subscription does not guarantee prizes or coverage for any transaction.
 - This patch creates a **development-only** Stripe Checkout test workflow, not live billing or paid access. No existing orders, listing reservations, marketplace payment endpoints, or Clerk accounts are modified. The public membership page states billing is not active when the test endpoint is disabled.
 

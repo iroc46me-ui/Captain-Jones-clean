@@ -34,6 +34,7 @@ export default function TermsPage() {
         </p>
 
         <p className="mt-5 text-stone-300">See the publicly available <Link href="/harbor-fees" className="text-cyan-200 underline">Harbor fees and taxes</Link> for membership, seller commission, shipping and tax information. Applicable amounts must be disclosed before payment.</p>
+        <p className="mt-5 text-stone-300">Approved Founding Crew sellers receive a permanent, nontransferable 8% selling commission for the lifetime of Davey Jones Junk-N-Treasure. Eligibility is limited to approved prelaunch sellers and sellers approved within the first 90 days following official launch. The commission benefit begins no earlier than launch. Future standard commission or other fee changes do not alter this protected 8% rate.</p>
         <div className="mt-10 space-y-8">
           <PolicySection title="1. Using the Harbor">
             Davey Jones Junk-N-Treasure provides marketplace tools that allow

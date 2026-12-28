@@ -12,7 +12,7 @@ No changes to fee rules or existing checkout, shipping, delivery or buyer holds.
 - Use only already-recorded seller proceeds, never recompute at today's rate.
 - Only paid, verified delivered, supported shipping orders after the existing
   72-hour inspection, without a buyer problem or previous transfer, can be claimed.
-- Existing 8% introductory / 10% standard, uncapped, item+shipping fee logic
+- Existing 8% lifetime Founding Crew / 10% standard, uncapped, item+shipping fee logic
   remains untouched. Do not subtract Stripe fees again from historical proceeds.
 - One explicitly confirmed administrator-initiated test transfer; no automation.
 - A Stripe transfer to a connected balance is NOT a bank payout.

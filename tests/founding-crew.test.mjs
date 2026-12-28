@@ -1,17 +1,25 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
-import {getHarborSaleBreakdown, getHarborFeePercent, FOUNDING_PROMOTION_MONTHS, FOUNDING_ENROLLMENT_DAYS} from "../lib/harbor-fees.ts";
+import {getHarborSaleBreakdown, getHarborFeePercent, FOUNDING_ENROLLMENT_DAYS} from "../lib/harbor-fees.ts";
 import {validateSellerApplication,isHarborAdmin} from "../lib/seller-application.ts";
 
 const seller = {foundingCrewJoinedAt:"2027-01-01T00:00:00Z",foundingFeeStartsAt:"2027-02-01T00:00:00Z",foundingFeeEndsAt:"2027-05-01T00:00:00Z"};
-test("three calendar months, ninety-day enrollment, exclusive fee expiry", () => {
-  assert.equal(FOUNDING_PROMOTION_MONTHS,3);
+test("ninety-day enrollment and permanent founding commission", () => {
   assert.equal(FOUNDING_ENROLLMENT_DAYS,90);
-  for(const [instant, expected] of [["2027-01-31T23:59:59.999Z",10],["2027-02-01T00:00:00Z",8],["2027-04-30T23:59:59.999Z",8],["2027-05-01T00:00:00Z",10]]) assert.equal(getHarborFeePercent(seller,new Date(instant)),expected);
+  for(const [instant, expected] of [["2027-01-31T23:59:59.999Z",10],["2027-02-01T00:00:00Z",8],["2027-04-30T23:59:59.999Z",8],["2027-05-01T00:00:00Z",8],["2047-05-01T00:00:00Z",8]]) assert.equal(getHarborFeePercent(seller,new Date(instant)),expected);
 });
 test("prelaunch, incomplete, malformed and invalid chronology fail to standard fee", () => {
-  for (const data of [{...seller,foundingFeeStartsAt:null,foundingFeeEndsAt:null},{...seller,foundingFeeEndsAt:"invalid"},{...seller,foundingCrewJoinedAt:"2027-03-01"}]) assert.equal(getHarborFeePercent(data,new Date("2027-03-10")),10);
+  for (const data of [{...seller,foundingFeeStartsAt:null,foundingFeeEndsAt:null},{...seller,foundingCrewJoinedAt:"invalid"},{...seller,foundingCrewJoinedAt:null},{...seller,foundingFeeStartsAt:"invalid"},{...seller,foundingCrewJoinedAt:"2027-03-01"}]) assert.equal(getHarborFeePercent(data,new Date("2027-03-10")),10);
 });
+test("permanent founding commission ignores legacy expiry", () => {
+  for (const ends of [null, "invalid", "2027-05-01T00:00:00Z"]) {
+    assert.equal(getHarborFeePercent(
+      {...seller, foundingFeeEndsAt: ends},
+      new Date("2047-01-01T00:00:00Z")
+    ), 8);
+  }
+});
+
 test("applications trim content and enforce bounded fields", () => {
   const valid={sellerName:"  Shop  ",primaryItems:"Tools",story:"My story"};
   assert.deepEqual(validateSellerApplication({...valid, status:"APPROVED", userId:"other"}),{sellerName:"Shop",primaryItems:"Tools",story:"My story",website:""});

@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { neon } from "@neondatabase/serverless";
 import { auth } from "@clerk/nextjs/server";
 import { isHarborAdmin } from "../../../../lib/seller-application";
-import { FOUNDING_ENROLLMENT_DAYS, FOUNDING_PROMOTION_MONTHS } from "../../../../lib/harbor-fees";
+import { FOUNDING_ENROLLMENT_DAYS } from "../../../../lib/harbor-fees";
 
 const reply = (body: object, status = 200) => NextResponse.json(body, { status, headers: { "Cache-Control": "no-store" } });
 async function adminAllowed() {
@@ -53,7 +53,7 @@ export async function POST(request: Request) {
         SELECT gen_random_uuid()::text, "userId", "sellerName", approved, approved,
           CASE WHEN qualifies THEN approved END,
           CASE WHEN qualifies THEN starts END,
-          CASE WHEN qualifies THEN starts + make_interval(months => ${FOUNDING_PROMOTION_MONTHS}::int) END
+          NULL
         FROM eligibility
         ON CONFLICT ("userId") DO NOTHING RETURNING "userId"
       )

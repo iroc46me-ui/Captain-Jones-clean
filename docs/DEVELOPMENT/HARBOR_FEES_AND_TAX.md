@@ -2,7 +2,7 @@
 
 The owner confirmed a public price schedule accessible without an account. The homepage, its desktop/mobile navigation, registration, checkout, membership, Seller Chest, seller rules, terms and shared site footer link to the public /harbor-fees page. The shared schedule derives membership and commission rates directly from developer constants. No redesign or new fee is authorized.
 
-Confirmed rates: $3 USD/month per registered account (buyers and sellers share one membership); guest browsing and purchases require no membership; 8% founding seller introductory commission for three calendar months with existing 90-day enrollment window, 10% standard thereafter, no cap, on item price plus agreed buyer-paid shipping. Government tax is distinct and not part of the commission base or seller proceeds. Membership is also distinct and may itself be taxable depending on the applicable rules. No extra payment-processor surcharge has been approved. No changes to historical orders.
+Confirmed rates: $3 USD/month per registered account (buyers and sellers share one membership); guest browsing and purchases require no membership; permanent 8% Founding Crew commission for the lifetime of DJJT with the existing 90-day enrollment window, 10% standard for other sellers, no cap, on item price plus agreed buyer-paid shipping. Government tax is distinct and not part of the commission base or seller proceeds. Membership is also distinct and may itself be taxable depending on the applicable rules. No extra payment-processor surcharge has been approved. No changes to historical orders.
 
 ## Tax is a launch requirement, not a guessed percentage
 

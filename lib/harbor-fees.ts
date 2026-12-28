@@ -1,7 +1,6 @@
 export const STANDARD_HARBOR_FEE_PERCENT = 10;
 export const FOUNDING_HARBOR_FEE_PERCENT = 8;
 export const FOUNDING_ENROLLMENT_DAYS = 90;
-export const FOUNDING_PROMOTION_MONTHS = 3;
 
 export type FoundingSeller = {
   foundingCrewJoinedAt: Date | string | null;
@@ -15,25 +14,20 @@ export function getHarborFeePercent(
 ): number {
   if (
     !seller.foundingCrewJoinedAt ||
-    !seller.foundingFeeStartsAt ||
-    !seller.foundingFeeEndsAt
+    !seller.foundingFeeStartsAt
   ) {
     return STANDARD_HARBOR_FEE_PERCENT;
   }
 
   const joined = new Date(seller.foundingCrewJoinedAt).getTime();
   const starts = new Date(seller.foundingFeeStartsAt).getTime();
-  const ends = new Date(seller.foundingFeeEndsAt).getTime();
   const current = now.getTime();
 
   if (
     Number.isFinite(joined) &&
     Number.isFinite(starts) &&
-    Number.isFinite(ends) &&
     joined <= starts &&
-    starts < ends &&
-    current >= starts &&
-    current < ends
+    current >= starts
   ) {
     return FOUNDING_HARBOR_FEE_PERCENT;
   }

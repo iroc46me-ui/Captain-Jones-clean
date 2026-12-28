@@ -1,7 +1,7 @@
 import Link from "next/link";
 import {
   FOUNDING_HARBOR_FEE_PERCENT, STANDARD_HARBOR_FEE_PERCENT,
-  FOUNDING_ENROLLMENT_DAYS, FOUNDING_PROMOTION_MONTHS, getHarborSaleBreakdown,
+  FOUNDING_ENROLLMENT_DAYS, getHarborSaleBreakdown,
 } from "../../lib/harbor-fees";
 import { HARBOR_MEMBERSHIP_MONTHLY_CENTS } from "../../lib/harbor-membership";
 
@@ -20,7 +20,7 @@ export default function HarborFeeSchedule({ detailed = false }: { detailed?: boo
         {[
           ["Public browsing and guest purchases", "No membership fee"],
           ["Registered buyer or seller", money(HARBOR_MEMBERSHIP_MONTHLY_CENTS) + " / month"],
-          ["Founding Crew seller promotion", FOUNDING_HARBOR_FEE_PERCENT + "% for " + FOUNDING_PROMOTION_MONTHS + " months"],
+          ["Founding Crew lifetime commission", FOUNDING_HARBOR_FEE_PERCENT + "% for the lifetime of DJJT"],
           ["Standard seller commission", STANDARD_HARBOR_FEE_PERCENT + "%"],
           ["Commission cap", "None"],
           ["Listing fees during Harbor Alpha", "$0"],
@@ -31,7 +31,7 @@ export default function HarborFeeSchedule({ detailed = false }: { detailed?: boo
           </div>
         ))}
       </dl>
-      <p className="leading-7">One membership covers both buying and selling. Approved Founding Crew sellers joining before launch or within its first {FOUNDING_ENROLLMENT_DAYS} days receive the introductory rate for {FOUNDING_PROMOTION_MONTHS} calendar months, starting no earlier than launch. After that, the standard commission applies; recognition remains, but the discount is not permanent.</p>
+      <p className="leading-7">One membership covers both buying and selling. Approved Founding Crew sellers joining before launch or within its first {FOUNDING_ENROLLMENT_DAYS} days receive a permanent {FOUNDING_HARBOR_FEE_PERCENT}% selling commission for the lifetime of Davey Jones Junk-N-Treasure, starting no earlier than launch. Founding Crew recognition and the commission benefit are nontransferable. The enrollment window does not limit the duration of the benefit.</p>
       <p className="leading-7">The commission is calculated on the item price plus any agreed buyer-paid shipping, excluding government tax. It is deducted from seller proceeds. Membership is a separate recurring charge; guests still pay for items, shipping when applicable, and any applicable tax.</p>
       {detailed ? (
         <>
@@ -58,7 +58,7 @@ export default function HarborFeeSchedule({ detailed = false }: { detailed?: boo
             </dl>
             <p className="mt-3 text-sm text-stone-300">Membership charges and any applicable membership tax are separate. The buyer does not pay a second Harbor selling commission at checkout.</p>
           </section>
-          <p className="leading-7">No additional mandatory Harbor charges are part of this approved schedule. Any future changes must be disclosed before they take effect and before a payment is authorized.</p>
+          <p className="leading-7">No additional mandatory Harbor charges are part of this approved schedule. Future standard commissions and other fees may change with advance disclosure, but the Founding Crew lifetime 8% commission remains protected. Changes must be disclosed before they take effect and before a payment is authorized.</p>
           <div className="flex flex-wrap gap-4 text-cyan-200">
             <Link href="/membership" className="underline">Membership details</Link>
             <Link href="/seller-rules" className="underline">Seller rules</Link>

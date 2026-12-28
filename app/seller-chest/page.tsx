@@ -398,8 +398,8 @@ async function markOrderShipped(orderId: string) {
                 {sellerFee.foundingCrewJoinedAt && <p className="font-bold">Founding Crew Member</p>}
                 <p>Current Harbor selling fee: {sellerFee.feePercent}%</p>
                 <Link href="/harbor-fees" className="inline-block text-cyan-200 underline">Full public fee schedule and taxes</Link>
-                {sellerFee.foundingCrewJoinedAt && !sellerFee.foundingFeeStartsAt && <p>Your three-month promotion begins at official launch.</p>}
-                {sellerFee.foundingFeeEndsAt && sellerFee.feePercent === FOUNDING_HARBOR_FEE_PERCENT && <p>Promotional fee ends {new Date(sellerFee.foundingFeeEndsAt).toLocaleDateString("en-US", { timeZone: "UTC" })} (UTC).</p>}
+                {sellerFee.foundingCrewJoinedAt && !sellerFee.foundingFeeStartsAt && <p>Your lifetime 8% Founding Crew commission begins at official launch.</p>}
+                {sellerFee.foundingCrewJoinedAt && sellerFee.foundingFeeStartsAt && sellerFee.feePercent === FOUNDING_HARBOR_FEE_PERCENT && <p>Your 8% commission is protected for the lifetime of DJJT.</p>}
               </div>
             )}
 
