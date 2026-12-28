@@ -4,7 +4,7 @@
 import Link from "next/link";
 import { getSellerById } from "../../../lib/sellers";
 import { useParams } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 
 type Listing = {
   id: string;
@@ -18,9 +18,30 @@ type Listing = {
   seller: string;
 };
 
+/* DJJT-45: Optional personalized Harbor presentation. */
+function TreasureCollection({
+  personalized,
+  children,
+}: {
+  personalized: boolean;
+  children: ReactNode;
+}) {
+  if (!personalized) return <>{children}</>;
+
+  return (
+    <details className="mt-6 rounded-2xl border border-amber-300/40 bg-slate-950/80 p-4 sm:p-6">
+      <summary className="cursor-pointer rounded-xl px-3 py-4 text-center text-lg font-bold text-amber-200 hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber-300">
+        Explore or Close My Treasures
+      </summary>
+      {children}
+    </details>
+  );
+}
+
 export default function SellerStorefrontPage() {
   const params = useParams();
   const sellerId = params.sellerId as string;
+  const personalized = sellerId === "daveys-workshop";
 
   const [listings, setListings] = useState<Listing[]>([]);
   const [sellerName, setSellerName] = useState("");
@@ -88,7 +109,7 @@ export default function SellerStorefrontPage() {
           href="/harbor-sellers"
           className="text-sm font-bold text-cyan-300 hover:text-cyan-100"
         >
-          ← Back to The Crew&apos;s Nest
+          â† Back to The Crew&apos;s Nest
         </Link>
 
         <p className="mt-10 text-sm font-bold uppercase tracking-[0.25em] text-cyan-300">
@@ -109,6 +130,17 @@ export default function SellerStorefrontPage() {
           <p className="mt-8 text-red-300">{error}</p>
         )}
 
+                {personalized && (
+          <section className="mt-6 overflow-hidden rounded-2xl border border-amber-300/30 bg-slate-950/20">
+            <img
+              src="/daveys-workshop-background.png"
+              alt="The personalized environment of Davey's Workshop"
+              className="block h-auto max-h-[75svh] w-full object-contain"
+            />
+          </section>
+        )}
+
+        <TreasureCollection personalized={personalized}>
         {!loading && !error && listings.length === 0 && (
           <p className="mt-8 text-stone-400">
             No active treasures are available from this seller.
@@ -156,6 +188,7 @@ export default function SellerStorefrontPage() {
             </article>
           ))}
         </div>
+        </TreasureCollection>
       </div>
     </main>
   );
