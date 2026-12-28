@@ -43,6 +43,7 @@ export default function ReviewTransfers() {
       <a href="/admin/order-delivery" className="text-amber-200 underline">Back to delivery review</a>
       <h1 className="font-serif text-3xl font-bold text-amber-200">Seller transfer review</h1>
       <a href="/admin/payment-review" className="text-amber-200 underline">Refunds, disputes and holds (test only)</a>
+      <a href="/admin/financial-overview" className="text-amber-200 underline">Financial overview (test only)</a>
       <p>Local Stripe test mode only. Transfers are not bank payouts. No automatic retry or live release.</p>
       {!enabled && <p className="rounded-lg border border-amber-600 p-3 text-amber-200">Test actions disabled.</p>}
       <form className="flex flex-wrap gap-2" onSubmit={e => { e.preventDefault(); void load(search.trim()); }}>
@@ -61,8 +62,8 @@ export default function ReviewTransfers() {
       {orders.map(order => <article key={order.id} className="space-y-2 rounded-xl border border-slate-700 bg-slate-900 p-4">
         <h2 className="break-words font-semibold">{order.listingTitle}</h2>
         <p className="break-all text-sm text-slate-300">{order.id}</p>
-        <p className="break-words">{order.sellerName} · {money(order.sellerAmountCents)}</p>
-        <p>{order.sellerTransferStatus}{order.reviewCode ? " · " + order.reviewCode : ""}</p>
+        <p className="break-words">{order.sellerName} Â· {money(order.sellerAmountCents)}</p>
+        <p>{order.sellerTransferStatus}{order.reviewCode ? " Â· " + order.reviewCode : ""}</p>
         <p className="text-sm">Inspection ends: {order.inspectionEndsAt ? new Date(order.inspectionEndsAt).toISOString() : "Not recorded"}</p>
         <div className="flex flex-wrap gap-2">
           {order.canRelease && <button disabled={!enabled || busy} onClick={() => setConfirmation({ order, action: "release" })}
