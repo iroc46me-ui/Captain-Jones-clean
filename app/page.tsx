@@ -165,7 +165,7 @@ function Header() {
 const links = [
   { href: "#home", label: "Home" },
   { href: "#join", label: "Sell Your Treasure" },
-  { href: "/treasure-deck", label: "Treasure Deck" },
+  { href: "/treasure-deck", label: "Search All Treasures" },
   { href: "/captains-picks", label: "From Land & Sea" },
   { href: "/harbor-sellers", label: "Harbor Sellers" },
   { href: "/captains-log", label: "Captain's Log" },

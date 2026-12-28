@@ -9,6 +9,7 @@ type MarketplaceItem = {
   slug: string;
   image?: string;
   price: string;
+  priceCents?: number;
   category: string;
   tag: string;
   seller: string;
@@ -113,6 +114,9 @@ const categories = [
 
 export default function Marketplace() {
   const [query, setQuery] = useState("");
+  const [minPrice, setMinPrice] = useState("");
+  const [maxPrice, setMaxPrice] = useState("");
+  const [conditionFilter, setConditionFilter] = useState("");
   const [selectedCategory, setSelectedCategory] =
     useState("All Treasure");
 
@@ -144,6 +148,7 @@ export default function Marketplace() {
           slug: item.slug,
           image: item.imageUrl || undefined,
           price: `$${(item.priceCents / 100).toFixed(2)}`,
+          priceCents: item.priceCents,
           category: item.category,
           tag: "New Listing",
           seller: item.seller,
@@ -167,20 +172,28 @@ export default function Marketplace() {
   }, []);
 
   const allItems = useMemo(
-    () => [...databaseItems, ...sampleItems],
+    () => databaseItems,
+    [databaseItems]
+  );
+
+  const conditions = useMemo(
+    () => Array.from(new Set(
+      databaseItems.map((item) => item.condition?.trim())
+        .filter((value): value is string => Boolean(value))
+    )).sort(),
     [databaseItems]
   );
 
   const visibleItems = useMemo(() => {
-    const normalizedQuery = query.trim().toLowerCase();
+    const searchWords = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
 
     return allItems.filter((item) => {
       const searchableText =
         `${item.title} ${item.category} ${item.seller} ${item.tag} ${item.description}`.toLowerCase();
 
       const matchesSearch =
-        normalizedQuery === "" ||
-        searchableText.includes(normalizedQuery);
+        searchWords.length === 0 ||
+        searchWords.every((word) => searchableText.includes(word));
 
       const matchesCategory =
         selectedCategory === "All Treasure" ||
@@ -188,9 +201,20 @@ export default function Marketplace() {
           ? item.tag.toLowerCase().includes("captain")
           : item.category === selectedCategory);
 
-      return matchesSearch && matchesCategory;
+      const price = item.priceCents ?? 0;
+
+      const matchesPrice =
+        (minPrice === "" || price >= Math.round(Number(minPrice) * 100)) &&
+        (maxPrice === "" || price <= Math.round(Number(maxPrice) * 100));
+
+      const matchesCondition =
+        conditionFilter === "" ||
+        item.condition?.trim() === conditionFilter;
+
+      return matchesSearch && matchesCategory &&
+        matchesPrice && matchesCondition;
     });
-  }, [allItems, query, selectedCategory]);
+  }, [allItems, query, selectedCategory, minPrice, maxPrice, conditionFilter]);
 
     return (
     <section
@@ -222,7 +246,7 @@ export default function Marketplace() {
   </p>
 
             <h2 className="mt-1 text-3xl font-bold tracking-tight text-slate-100 [text-shadow:0_1px_2px_rgba(0,0,0,0.95)] sm:text-4xl">
-              Treasure by Category
+              Search All Treasures
             </h2>
 
             <p className="mt-3 max-w-2xl font-semibold text-slate-100 [text-shadow:0_1px_2px_rgba(0,0,0,0.95)]">
@@ -248,11 +272,72 @@ export default function Marketplace() {
               onChange={(event) =>
                 setQuery(event.target.value)
               }
-              placeholder="Search the Treasure Deck..."
+              aria-label="Search All Treasures" placeholder="Search all sellers and treasures..."
               className="w-full rounded-2xl border border-cyan-300/20 bg-slate-950/70 py-3 pl-12 pr-4 text-white outline-none transition placeholder:text-slate-500 focus:border-amber-300/70 focus:ring-2 focus:ring-amber-300/20"
             />
           </div>
         </div>
+
+        <div className="mt-4 grid grid-cols-2 gap-3 rounded-2xl border border-cyan-300/20 bg-slate-950/70 p-3 sm:grid-cols-4">
+          <label className="min-w-0 text-sm text-slate-200">
+            Min price ($)
+            <input
+              type="number"
+              min="0"
+              step="0.01"
+              value={minPrice}
+              onChange={(e) => setMinPrice(e.target.value)}
+              placeholder="Any"
+              className="mt-1 w-full min-w-0 rounded-lg border border-cyan-300/30 bg-slate-900 p-2 text-white"
+            />
+          </label>
+          <label className="min-w-0 text-sm text-slate-200">
+            Max price ($)
+            <input
+              type="number"
+              min="0"
+              step="0.01"
+              value={maxPrice}
+              onChange={(e) => setMaxPrice(e.target.value)}
+              placeholder="Any"
+              className="mt-1 w-full min-w-0 rounded-lg border border-cyan-300/30 bg-slate-900 p-2 text-white"
+            />
+          </label>
+          <label className="min-w-0 text-sm text-slate-200">
+            Condition
+            <select
+              value={conditionFilter}
+              onChange={(e) => setConditionFilter(e.target.value)}
+              className="mt-1 w-full min-w-0 rounded-lg border border-cyan-300/30 bg-slate-900 p-2 text-white"
+            >
+              <option value="">Any condition</option>
+              {conditions.map((condition) => (
+                <option key={condition} value={condition}>
+                  {condition}
+                </option>
+              ))}
+            </select>
+          </label>
+          <button
+            type="button"
+            onClick={() => {
+              setQuery("");
+              setSelectedCategory("All Treasure");
+              setMinPrice("");
+              setMaxPrice("");
+              setConditionFilter("");
+            }}
+            className="self-end rounded-lg border border-amber-300/40 p-2 text-sm font-semibold text-amber-200"
+          >
+            Clear filters
+          </button>
+        </div>
+
+        {!loadingListings && (
+          <p aria-live="polite" className="mt-3 text-sm text-cyan-100">
+            {visibleItems.length} matching treasures
+          </p>
+        )}
 
         <div className="mt-4 flex flex-wrap gap-2">
   {["All Treasure", ...categories].map((category) => {
