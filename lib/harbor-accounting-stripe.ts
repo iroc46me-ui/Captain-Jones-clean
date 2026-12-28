@@ -63,3 +63,53 @@ export function reconcileChargeBalance(
     fundsAvailable: balance.status === "available"
   };
 }
+
+/**
+ * Read original payment accounting evidence.
+ * Test environment only.
+ * No payment, refund or transfer mutations.
+ */
+export async function readOrderChargeAccounting(
+  stripe: import("stripe").default,
+  order: import("./harbor-payment-review").ReviewOrder
+) {
+  const { readOriginalPayment } =
+    await import("./harbor-payment-review");
+
+  const { charge } = await readOriginalPayment(stripe, order);
+
+  if (charge.livemode !== false) {
+    throw new Error("Live accounting retrieval is not enabled.");
+  }
+
+  const balanceId =
+    typeof charge.balance_transaction === "string"
+      ? charge.balance_transaction
+      : charge.balance_transaction?.id;
+
+  const balance = balanceId
+    ? await stripe.balanceTransactions.retrieve(balanceId)
+    : null;
+
+  const evidence = balanceId
+    ? reconcileChargeBalance({
+        balanceTransactionId: balanceId,
+        chargeId: charge.id,
+        currency: charge.currency,
+        amountCents: order.amountCents
+      }, balance)
+    : null;
+
+  return {
+    mode: "test" as const,
+    chargeId: charge.id,
+    grossPaymentCents: charge.amount,
+    stripeFeeCents: evidence?.stripeFeeCents ?? null,
+    netChargeCents: evidence?.netCents ?? null,
+    fundsAvailable: evidence?.fundsAvailable ?? null,
+    refundedCents: validateAccountingAmount(charge.amount_refunded),
+    disputed: charge.disputed,
+    balanceEvidenceVerified: evidence !== null,
+    reconciled: false
+  };
+}
