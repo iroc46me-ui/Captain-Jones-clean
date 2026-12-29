@@ -21,6 +21,9 @@ export default function HarborReputationScore({
 }: Props) {
   const [fetchedScore, setScore] = useState<Score | null>(null);
   const [fetchUnavailable, setUnavailable] = useState(false);
+  const highlightClass = textColorClass
+    ? "w-fit max-w-full rounded-sm hover:bg-slate-950/80 focus:bg-slate-950/80 active:bg-slate-950/80 transition-colors duration-150"
+    : "";
   const supplied = suppliedScore !== undefined;
   const score = supplied ? suppliedScore : fetchedScore;
   const unavailable = supplied
@@ -71,21 +74,21 @@ export default function HarborReputationScore({
 
   return (
     <div className="mt-2 min-w-0 text-sm">
-      <p className={`font-semibold ${textColorClass ?? "text-amber-100"}`}>
+      <p tabIndex={textColorClass ? 0 : undefined} className={`font-semibold ${textColorClass ?? "text-amber-100"} ${highlightClass}`}>
         {buyerOrderId ? "Buyer Reputation" : "Harbor Reputation"}
       </p>
 
       <div aria-live="polite">
         {unavailable ? (
-          <p className={textColorClass ?? "text-stone-400"}>
+          <p tabIndex={textColorClass ? 0 : undefined} className={`${textColorClass ?? "text-stone-400"} ${highlightClass}`}>
             Reputation unavailable
           </p>
         ) : !score ? (
-          <p className={textColorClass ?? "text-stone-400"}>
+          <p tabIndex={textColorClass ? 0 : undefined} className={`${textColorClass ?? "text-stone-400"} ${highlightClass}`}>
             Loading reputation...
           </p>
         ) : score.total === 0 ? (
-          <p className={textColorClass ?? "text-stone-400"}>Not yet rated</p>
+          <p tabIndex={textColorClass ? 0 : undefined} className={`${textColorClass ?? "text-stone-400"} ${highlightClass}`}>Not yet rated</p>
         ) : (
           <>
             <p className="font-bold text-amber-100">
@@ -101,7 +104,7 @@ export default function HarborReputationScore({
               </span>
             </div>
 
-            <p className={`mt-1 text-xs ${textColorClass ?? "text-stone-400"}`}>
+            <p tabIndex={textColorClass ? 0 : undefined} className={`mt-1 text-xs ${textColorClass ?? "text-stone-400"} ${highlightClass}`}>
               {score.total} transaction{" "}
               {score.total === 1 ? "rating" : "ratings"}
             </p>

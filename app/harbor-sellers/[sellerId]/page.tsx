@@ -171,7 +171,7 @@ export default function SellerStorefrontPage() {
           />
         )}
 
-        <p className="mt-4 text-cyan-300">
+        <p tabIndex={0} className="mt-4 text-cyan-300 w-fit max-w-full rounded-sm hover:bg-slate-950/80 focus:bg-slate-950/80 active:bg-slate-950/80 transition-colors duration-150">
           Explore this seller&apos;s available treasures.
         </p>
 
