@@ -184,7 +184,7 @@ export default function ClaimYourHarbor() {
 
       <p className="mt-4 text-sm text-stone-300">
         Preview your choice before saving your preference.
-        Custom artwork submission and public activation are coming soon.
+        Choose from our curated Harbor artwork collection to personalize your storefront.
       </p>
     </details>
   );

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import ClaimYourHarbor from "../components/ClaimYourHarbor";
-import { FOUNDING_HARBOR_FEE_PERCENT } from "../../lib/harbor-fees";
+import { STANDARD_HARBOR_FEE_PERCENT, FOUNDING_HARBOR_FEE_PERCENT } from "../../lib/harbor-fees";
 import { useEffect, useMemo, useState } from "react";
 import ShippingDestination from "../components/ShippingDestination";
 import type { ShippingDestination as Destination } from "../../lib/harbor-shipping";
@@ -398,7 +398,9 @@ async function markOrderShipped(orderId: string) {
             {sellerFee && (
               <div className="mt-3 max-w-lg space-y-1 text-sm text-amber-100">
                 {sellerFee.foundingCrewJoinedAt && <p className="font-bold">Founding Crew Member</p>}
-                <p>Current Harbor selling fee: {sellerFee.feePercent}%</p>
+                <p>Current account commission: {sellerFee.feePercent}%</p>
+                <p>Standard seller commission: {STANDARD_HARBOR_FEE_PERCENT}%</p>
+                <p>Founding Crew: {FOUNDING_HARBOR_FEE_PERCENT}% lifetime commission for eligible sellers.</p>
                 <Link href="/harbor-fees" className="inline-block text-cyan-200 underline">Full public fee schedule and taxes</Link>
                 {sellerFee.foundingCrewJoinedAt && !sellerFee.foundingFeeStartsAt && <p>Your lifetime 8% Founding Crew commission begins at official launch.</p>}
                 {sellerFee.foundingCrewJoinedAt && sellerFee.foundingFeeStartsAt && sellerFee.feePercent === FOUNDING_HARBOR_FEE_PERCENT && <p>Your 8% commission is protected for the lifetime of DJJT.</p>}
