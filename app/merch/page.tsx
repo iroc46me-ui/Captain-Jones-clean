@@ -26,7 +26,7 @@ const artwork = [
   {
     id: "age-of-awakening",
     title: "The Age of Awakening",
-    description: "Discover Azrathis as it flourished in its ancient golden age.",
+    description: "Discover Alúratheon as it flourished in its ancient golden age.",
     image: "/merch/azrathis/age-of-awakening.webp",
     width: 1200,
     height: 943,
@@ -92,7 +92,7 @@ export default function MerchPage() {
         className="mx-auto max-w-7xl scroll-mt-6 px-4 pb-16 sm:px-6"
       >
         <h2 className="text-3xl font-bold text-amber-200 sm:text-4xl">
-          Azrathis — The Lost City
+          Alúratheon — The Lost City of Light
         </h2>
         <p className="mt-3 max-w-2xl text-slate-300">
           Select your favorite scene and explore the merchandise available for that design.
