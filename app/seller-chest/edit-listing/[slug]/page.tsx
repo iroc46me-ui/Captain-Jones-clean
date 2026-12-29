@@ -1,4 +1,5 @@
 "use client";
+import { LISTING_CONDITIONS } from "../../../../lib/listing-conditions";
 
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
@@ -293,11 +294,19 @@ export default function EditListingPage() {
                   }
                   className="mt-2 w-full rounded-2xl border border-white/10 bg-slate-950/70 px-4 py-3 outline-none focus:border-amber-300"
                 >
-                  <option>New</option>
-                  <option>Excellent</option>
-                  <option>Good</option>
-                  <option>Fair</option>
-                  <option>For Parts or Repair</option>
+                  {listing.condition &&
+                    !LISTING_CONDITIONS.some(
+                      (condition) => condition === listing.condition
+                    ) && (
+                      <option value={listing.condition}>
+                        {listing.condition}
+                      </option>
+                    )}
+                  {LISTING_CONDITIONS.map((condition) => (
+                    <option key={condition} value={condition}>
+                      {condition}
+                    </option>
+                  ))}
                 </select>
               </label>
             </div>

@@ -1,4 +1,5 @@
 "use client";
+import { LISTING_CONDITIONS } from "../../lib/listing-conditions";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Search } from "lucide-react";
@@ -246,7 +247,10 @@ export default function Marketplace() {
               className="mt-1 w-full min-w-0 rounded-lg border border-cyan-300/30 bg-slate-900 p-2 text-white"
             >
               <option value="">Any condition</option>
-              {conditions.map((condition) => (
+              {Array.from(new Set([
+                ...LISTING_CONDITIONS,
+                ...conditions,
+              ])).map((condition) => (
                 <option key={condition} value={condition}>
                   {condition}
                 </option>
