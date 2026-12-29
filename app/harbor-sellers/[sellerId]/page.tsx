@@ -62,18 +62,35 @@ export default function SellerStorefrontPage() {
   const [sellerName, setSellerName] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [paging, setPaging] = useState({ sellerId: "", page: 1 });
+  const page = paging.sellerId === sellerId ? paging.page : 1;
+  const [displayedPage, setDisplayedPage] = useState(1);
+  const [total, setTotal] = useState(0);
+  const [totalPages, setTotalPages] = useState(1);
 
   useEffect(() => {
+    const controller = new AbortController();
+
     async function loadStorefront() {
       try {
         setLoading(true);
         setError("");
+        setListings([]);
 
-        const response = await fetch("/api/listings?sellerId=" + encodeURIComponent(sellerId), {
+        const query = new URLSearchParams({
+          marketplace: "true",
+          sellerId,
+          page: String(page),
+        });
+
+        const response = await fetch(`/api/listings?${query}`, {
           cache: "no-store",
+          signal: controller.signal,
         });
 
         const data = await response.json();
+
+        if (controller.signal.aborted) return;
 
         if (!response.ok || !data.success) {
           throw new Error(
@@ -90,23 +107,37 @@ export default function SellerStorefrontPage() {
         setListings(sellerListings);
         setArtworkId(data.seller?.harborArtworkId ?? null);
         setSellerName(
-  data.seller?.name || sellerListings[0]?.seller || getSellerById(sellerId)?.name || ""
-);
-      } catch (err) {
-        setError(
-          err instanceof Error
-            ? err.message
-            : "Unable to load this storefront."
+          data.seller?.name ||
+          sellerListings[0]?.seller ||
+          getSellerById(sellerId)?.name ||
+          ""
         );
+
+        setTotal(Number(data.total));
+        setDisplayedPage(Number(data.page));
+        setTotalPages(Number(data.totalPages));
+      } catch (err) {
+        if (!controller.signal.aborted) {
+          setError(
+            err instanceof Error
+              ? err.message
+              : "Unable to load this storefront."
+          );
+        }
       } finally {
-        setLoading(false);
+        if (!controller.signal.aborted) {
+          setLoading(false);
+        }
       }
     }
 
     if (sellerId) {
-      loadStorefront();
+      void loadStorefront();
     }
-  }, [sellerId]);
+
+    return () => controller.abort();
+  }, [sellerId, page]);
+
 
   return (
     <main
@@ -128,11 +159,11 @@ export default function SellerStorefrontPage() {
         </p>
 
         <h1 className="mt-3 font-serif text-4xl font-bold text-amber-200">
-          {loading
+          {loading && !sellerName
             ? "Loading Storefront..."
             : sellerName || "Seller Storefront"}
         </h1>
-        {!loading && !error && sellerName && (
+        {!error && sellerName && (
           <HarborReputationScore
             key={sellerId}
             sellerId={sellerId}
@@ -197,6 +228,55 @@ export default function SellerStorefrontPage() {
             </article>
           ))}
         </div>
+        {loading && (
+          <p role="status" className="mt-6 text-center text-amber-200">
+            Loading treasures...
+          </p>
+        )}
+
+        {!loading && !error && total > 0 && (
+          <p aria-live="polite" className="mt-6 text-center text-sm text-stone-300">
+            Showing {(displayedPage - 1) * 24 + 1}
+            {" - "}
+            {Math.min(displayedPage * 24, total)} of {total} treasures
+          </p>
+        )}
+
+        {!loading && !error && totalPages > 1 && (
+          <nav
+            aria-label="Seller treasure pages"
+            className="mt-8 flex flex-wrap items-center justify-center gap-3"
+          >
+            <button
+              type="button"
+              disabled={displayedPage <= 1}
+              onClick={() => setPaging({
+                sellerId,
+                page: displayedPage - 1,
+              })}
+              className="rounded-full border border-amber-300/40 bg-slate-950/80 px-4 py-2 font-bold text-amber-200 disabled:opacity-40"
+            >
+              Previous
+            </button>
+
+            <span className="rounded-lg bg-slate-950/80 px-3 py-2 text-sm text-white">
+              Page {displayedPage} of {totalPages}
+            </span>
+
+            <button
+              type="button"
+              disabled={displayedPage >= totalPages}
+              onClick={() => setPaging({
+                sellerId,
+                page: displayedPage + 1,
+              })}
+              className="rounded-full border border-amber-300/40 bg-slate-950/80 px-4 py-2 font-bold text-amber-200 disabled:opacity-40"
+            >
+              Next
+            </button>
+          </nav>
+        )}
+
         </TreasureCollection>
       </div>
     </main>

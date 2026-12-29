@@ -377,6 +377,9 @@ export async function GET(request: Request) {
 
         if (
           search.length > 160 ||
+          (requestedSellerId !== null &&
+            (requestedSellerId.trim().length === 0 ||
+              requestedSellerId.length > 128)) ||
           category.length > 100 ||
           condition.length > 100 ||
           !Number.isSafeInteger(requestedPage) ||
@@ -402,6 +405,8 @@ export async function GET(request: Request) {
             FROM "Listing" l
             JOIN "Seller" s ON s."id" = l."sellerId"
             WHERE l."status" = 'ACTIVE'
+              AND (${requestedSellerId}::text IS NULL
+                OR l."sellerId" = ${requestedSellerId})
               AND (${category} = '' OR l."category" = ${category})
               AND (${condition} = '' OR trim(l."condition") = ${condition})
               AND (${minPrice}::int IS NULL
@@ -501,6 +506,14 @@ export async function GET(request: Request) {
             success: true,
             listings: result[0]?.listings ?? [],
             conditions: result[0]?.conditions ?? [],
+            seller: requestedSellerId
+              ? (await sql`
+                  SELECT "id", "name", "harborArtworkId"
+                  FROM "Seller"
+                  WHERE "id" = ${requestedSellerId}
+                  LIMIT 1
+                `)[0] ?? null
+              : null,
             total,
             page,
             pageSize,
