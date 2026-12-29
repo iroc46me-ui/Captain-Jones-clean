@@ -126,7 +126,10 @@ export default function ListingPage() {
     useEffect(() => {
     async function loadListing() {
       try {
-        const response = await fetch("/api/listings");
+        const response = await fetch(
+          "/api/listings?slug=" + encodeURIComponent(slug),
+          { cache: "no-store" }
+        );
 
         const data = await response.json();
 

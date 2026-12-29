@@ -31,7 +31,7 @@ export default function FreshArrivalsPage() {
   useEffect(() => {
     async function loadFreshArrivals() {
       try {
-        const response = await fetch("/api/listings", {
+        const response = await fetch("/api/listings?fresh=true", {
           cache: "no-store",
         });
 

@@ -116,7 +116,10 @@ sessionStorage.removeItem(
           }
           return;
         }
-        const response = await fetch("/api/listings");
+        const response = await fetch(
+          "/api/listings?slug=" + encodeURIComponent(itemSlug),
+          { cache: "no-store" }
+        );
 
 const data = await response.json();
 

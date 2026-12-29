@@ -510,6 +510,24 @@ export async function GET(request: Request) {
         );
       }
 
+      const requestedSlug = url.searchParams.get("slug");
+      const freshOnly = url.searchParams.get("fresh") === "true";
+
+      if (
+        requestedSlug !== null &&
+        (requestedSlug.trim().length === 0 ||
+          requestedSlug.length > 512)
+      ) {
+        return NextResponse.json(
+          { success: false, error: "Invalid listing slug." },
+          { status: 400 }
+        );
+      }
+
+      const publicLimit = requestedSlug !== null
+        ? 1
+        : freshOnly ? 5 : null;
+
       const publicSellers = requestedSellerId
         ? await sql`
             SELECT "id", "name", "harborArtworkId"
@@ -540,7 +558,10 @@ s."name" AS "seller"
         WHERE l."status" = 'ACTIVE'
           AND (${requestedSellerId}::text IS NULL
             OR l."sellerId" = ${requestedSellerId})
-        ORDER BY l."createdAt" DESC
+          AND (${requestedSlug}::text IS NULL
+            OR l."slug" = ${requestedSlug})
+        ORDER BY l."createdAt" DESC, l."id"
+        LIMIT ${publicLimit}::int
       `;
 
       return NextResponse.json({
