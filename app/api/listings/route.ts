@@ -353,6 +353,163 @@ export async function GET(request: Request) {
         );
       }
 
+      if (url.searchParams.get("marketplace") === "true") {
+        const search = (url.searchParams.get("search") ?? "").trim();
+        const category = (url.searchParams.get("category") ?? "").trim();
+        const condition = (url.searchParams.get("condition") ?? "").trim();
+        const requestedPage = Number(url.searchParams.get("page") ?? "1");
+        const pageSize = 24;
+
+        const minRaw = url.searchParams.get("minPrice") ?? "";
+        const maxRaw = url.searchParams.get("maxPrice") ?? "";
+
+        const parsePrice = (value: string) =>
+          value === "" ? null : Math.round(Number(value) * 100);
+
+        const minPrice = parsePrice(minRaw);
+        const maxPrice = parsePrice(maxRaw);
+
+        const validPrice = (value: number | null) =>
+          value === null ||
+          (Number.isSafeInteger(value) &&
+            value >= 0 &&
+            value <= 2147483647);
+
+        if (
+          search.length > 160 ||
+          category.length > 100 ||
+          condition.length > 100 ||
+          !Number.isSafeInteger(requestedPage) ||
+          requestedPage < 1 ||
+          requestedPage > 100000 ||
+          !validPrice(minPrice) ||
+          !validPrice(maxPrice) ||
+          (minPrice !== null &&
+            maxPrice !== null &&
+            minPrice > maxPrice)
+        ) {
+          return NextResponse.json(
+            { success: false, error: "Invalid marketplace filters." },
+            { status: 400 }
+          );
+        }
+
+        const words = search.toLowerCase().split(/\s+/).filter(Boolean);
+
+        const result = await sql`
+          WITH matching AS (
+            SELECT l."id", l."createdAt"
+            FROM "Listing" l
+            JOIN "Seller" s ON s."id" = l."sellerId"
+            WHERE l."status" = 'ACTIVE'
+              AND (${category} = '' OR l."category" = ${category})
+              AND (${condition} = '' OR trim(l."condition") = ${condition})
+              AND (${minPrice}::int IS NULL
+                OR l."priceCents" >= ${minPrice}::int)
+              AND (${maxPrice}::int IS NULL
+                OR l."priceCents" <= ${maxPrice}::int)
+              AND NOT EXISTS (
+                SELECT 1
+                FROM jsonb_array_elements_text(
+                  ${JSON.stringify(words)}::jsonb
+                ) AS terms(word)
+                WHERE strpos(
+                  lower(concat_ws(
+                    ' ',
+                    l."title",
+                    l."category",
+                    s."name",
+                    'New Listing',
+                    l."description"
+                  )),
+                  terms.word
+                ) = 0
+              )
+          ),
+          totals AS (
+            SELECT COUNT(*)::int AS total FROM matching
+          ),
+          bounds AS (
+            SELECT total,
+              GREATEST(1, LEAST(
+                ${requestedPage}::int,
+                CEIL(total::numeric / ${pageSize})::int
+              )) AS page
+            FROM totals
+          ),
+          selected AS (
+            SELECT m."id"
+            FROM matching m
+            ORDER BY m."createdAt" DESC, m."id"
+            LIMIT ${pageSize}
+            OFFSET (
+              SELECT (page - 1) * ${pageSize} FROM bounds
+            )
+          ),
+          cards AS (
+            SELECT
+              l."id",
+              l."slug",
+              l."title",
+              l."description",
+              l."priceCents",
+              l."category",
+              l."condition",
+              l."shipping",
+              l."imageUrl",
+              l."status",
+              l."createdAt",
+              l."sellerId",
+              s."name" AS "seller"
+            FROM selected p
+            JOIN "Listing" l ON l."id" = p."id"
+            JOIN "Seller" s ON s."id" = l."sellerId"
+          )
+          SELECT
+            b.total,
+            b.page,
+            COALESCE(
+              (
+                SELECT jsonb_agg(
+                  to_jsonb(c)
+                  ORDER BY c."createdAt" DESC, c."id"
+                )
+                FROM cards c
+              ),
+              '[]'::jsonb
+            ) AS listings,
+            COALESCE(
+              (
+                SELECT jsonb_agg(v.condition ORDER BY v.condition)
+                FROM (
+                  SELECT DISTINCT trim("condition") AS condition
+                  FROM "Listing"
+                  WHERE "status" = 'ACTIVE'
+                    AND trim("condition") <> ''
+                ) v
+              ),
+              '[]'::jsonb
+            ) AS conditions
+          FROM bounds b
+        `;
+
+        const total = Number(result[0]?.total ?? 0);
+        const page = Number(result[0]?.page ?? 1);
+
+        return NextResponse.json(
+          {
+            success: true,
+            listings: result[0]?.listings ?? [],
+            conditions: result[0]?.conditions ?? [],
+            total,
+            page,
+            pageSize,
+            totalPages: Math.max(1, Math.ceil(total / pageSize)),
+          },
+          { headers: { "Cache-Control": "no-store" } }
+        );
+      }
+
       const publicSellers = requestedSellerId
         ? await sql`
             SELECT "id", "name", "harborArtworkId"

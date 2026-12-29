@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { Search } from "lucide-react";
 import TreasureCard from "./TreasureCard";
 
@@ -35,69 +35,6 @@ type ApiListing = {
   seller: string;
 };
 
-const sampleItems: MarketplaceItem[] = [
-  {
-    title: "Vintage Brass Ship Lantern",
-    slug: "vintage-brass-ship-lantern",
-    price: "$68",
-    category: "Antiques",
-    tag: "Captain's Pick",
-    seller: "Old Harbor Finds",
-    description:
-      "A weathered brass-style ship lantern with old harbor character.",
-  },
-  {
-    title: "Desert Nugget Digger",
-    slug: "desert-nugget-digger",
-    image: "/marketplace-pick.png",
-    price: "$75",
-    category: "Gold & Prospecting",
-    tag: "Handmade Tool",
-    seller: "Davey's Workshop",
-    description:
-      "A rugged handmade prospecting tool built for scraping bedrock and working desert ground.",
-  },
-  {
-    title: "Old Coin & Relic Lot",
-    slug: "old-coin-relic-lot",
-    price: "$42",
-    category: "Collectibles",
-    tag: "Treasure Bin",
-    seller: "Relic Rider",
-    description:
-      "A small mystery-style relic lot with old coins, metal finds and forgotten pieces.",
-  },
-  {
-    title: "RV Parts Mystery Box",
-    slug: "rv-parts-mystery-box",
-    price: "$35",
-    category: "RV & Auto",
-    tag: "Useful Junk",
-    seller: "Road Dog Salvage",
-    description:
-      "A useful mixed box of RV and road-life parts, hardware and fittings.",
-  },
-  {
-    title: "Prospector's Brass Scale",
-    slug: "prospectors-brass-scale",
-    price: "$88",
-    category: "Gold & Prospecting",
-    tag: "Field Gear",
-    seller: "Quartzsite Cache",
-    description:
-      "A compact brass-style field scale made for weighing small finds and gold.",
-  },
-  {
-    title: "Estate Drawer Oddities",
-    slug: "estate-drawer-oddities",
-    price: "$29",
-    category: "Estate Finds",
-    tag: "Oddities",
-    seller: "Second Drawer Co.",
-    description:
-      "A curious estate drawer bundle filled with small forgotten objects and unusual finds.",
-  },
-];
 
 const categories = [
   "Gold & Prospecting",
@@ -109,7 +46,7 @@ const categories = [
   "Estate Finds",
   "Oddities",
   "Local Pickup",
-  
+
 ];
 
 export default function Marketplace() {
@@ -120,25 +57,51 @@ export default function Marketplace() {
   const [selectedCategory, setSelectedCategory] =
     useState("All Treasure");
 
-  const [databaseItems, setDatabaseItems] = useState<
-    MarketplaceItem[]
-  >([]);
-
+  const [databaseItems, setDatabaseItems] = useState<MarketplaceItem[]>([]);
+  const [conditions, setConditions] = useState<string[]>([]);
   const [loadingListings, setLoadingListings] = useState(true);
+  const [listingError, setListingError] = useState("");
+  const [page, setPage] = useState(1);
+  const [displayedPage, setDisplayedPage] = useState(1);
+  const [total, setTotal] = useState(0);
+  const [totalPages, setTotalPages] = useState(1);
 
   useEffect(() => {
-    async function loadDatabaseListings() {
+    const controller = new AbortController();
+
+    setLoadingListings(true);
+    setListingError("");
+    setDatabaseItems([]);
+
+    const timer = setTimeout(async () => {
       try {
-        const response = await fetch("/api/listings", {
-          cache: "no-store",
+        const params = new URLSearchParams({
+          marketplace: "true",
+          search: query.trim(),
+          category: selectedCategory === "All Treasure"
+            ? "" : selectedCategory,
+          condition: conditionFilter,
+          minPrice,
+          maxPrice,
+          page: String(page),
         });
+
+        const response = await fetch(
+          `/api/listings?${params}`,
+          {
+            cache: "no-store",
+            signal: controller.signal,
+          }
+        );
 
         const data = await response.json();
 
+        if (controller.signal.aborted) return;
+
         if (!response.ok || !data.success) {
-          console.error("Unable to load database listings:", data);
-          setDatabaseItems([]);
-          return;
+          throw new Error(
+            data.error || "Unable to load marketplace treasures."
+          );
         }
 
         const convertedItems: MarketplaceItem[] = (
@@ -160,61 +123,32 @@ export default function Marketplace() {
         }));
 
         setDatabaseItems(convertedItems);
+        setConditions(data.conditions ?? []);
+        setTotal(Number(data.total));
+        setTotalPages(Number(data.totalPages));
+        setDisplayedPage(Number(data.page));
       } catch (error) {
-        console.error("Unable to load database listings:", error);
-        setDatabaseItems([]);
+        if (!controller.signal.aborted) {
+          setListingError(
+            error instanceof Error
+              ? error.message
+              : "Unable to load marketplace treasures."
+          );
+        }
       } finally {
-        setLoadingListings(false);
+        if (!controller.signal.aborted) {
+          setLoadingListings(false);
+        }
       }
-    }
+    }, 350);
 
-    loadDatabaseListings();
-  }, []);
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [query, selectedCategory, minPrice, maxPrice, conditionFilter, page]);
 
-  const allItems = useMemo(
-    () => databaseItems,
-    [databaseItems]
-  );
-
-  const conditions = useMemo(
-    () => Array.from(new Set(
-      databaseItems.map((item) => item.condition?.trim())
-        .filter((value): value is string => Boolean(value))
-    )).sort(),
-    [databaseItems]
-  );
-
-  const visibleItems = useMemo(() => {
-    const searchWords = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
-
-    return allItems.filter((item) => {
-      const searchableText =
-        `${item.title} ${item.category} ${item.seller} ${item.tag} ${item.description}`.toLowerCase();
-
-      const matchesSearch =
-        searchWords.length === 0 ||
-        searchWords.every((word) => searchableText.includes(word));
-
-      const matchesCategory =
-        selectedCategory === "All Treasure" ||
-        (selectedCategory === "Captain's Picks"
-          ? item.tag.toLowerCase().includes("captain")
-          : item.category === selectedCategory);
-
-      const price = item.priceCents ?? 0;
-
-      const matchesPrice =
-        (minPrice === "" || price >= Math.round(Number(minPrice) * 100)) &&
-        (maxPrice === "" || price <= Math.round(Number(maxPrice) * 100));
-
-      const matchesCondition =
-        conditionFilter === "" ||
-        item.condition?.trim() === conditionFilter;
-
-      return matchesSearch && matchesCategory &&
-        matchesPrice && matchesCondition;
-    });
-  }, [allItems, query, selectedCategory, minPrice, maxPrice, conditionFilter]);
+  const visibleItems = databaseItems;
 
     return (
     <section
@@ -269,8 +203,9 @@ export default function Marketplace() {
 
             <input
               value={query}
+              maxLength={160}
               onChange={(event) =>
-                setQuery(event.target.value)
+                { setPage(1); setQuery(event.target.value); }
               }
               aria-label="Search All Treasures" placeholder="Search all sellers and treasures..."
               className="w-full rounded-2xl border border-cyan-300/20 bg-slate-950/70 py-3 pl-12 pr-4 text-white outline-none transition placeholder:text-slate-500 focus:border-amber-300/70 focus:ring-2 focus:ring-amber-300/20"
@@ -286,7 +221,7 @@ export default function Marketplace() {
               min="0"
               step="0.01"
               value={minPrice}
-              onChange={(e) => setMinPrice(e.target.value)}
+              onChange={(e) => { setPage(1); setMinPrice(e.target.value); }}
               placeholder="Any"
               className="mt-1 w-full min-w-0 rounded-lg border border-cyan-300/30 bg-slate-900 p-2 text-white"
             />
@@ -298,7 +233,7 @@ export default function Marketplace() {
               min="0"
               step="0.01"
               value={maxPrice}
-              onChange={(e) => setMaxPrice(e.target.value)}
+              onChange={(e) => { setPage(1); setMaxPrice(e.target.value); }}
               placeholder="Any"
               className="mt-1 w-full min-w-0 rounded-lg border border-cyan-300/30 bg-slate-900 p-2 text-white"
             />
@@ -307,7 +242,7 @@ export default function Marketplace() {
             Condition
             <select
               value={conditionFilter}
-              onChange={(e) => setConditionFilter(e.target.value)}
+              onChange={(e) => { setPage(1); setConditionFilter(e.target.value); }}
               className="mt-1 w-full min-w-0 rounded-lg border border-cyan-300/30 bg-slate-900 p-2 text-white"
             >
               <option value="">Any condition</option>
@@ -321,7 +256,8 @@ export default function Marketplace() {
           <button
             type="button"
             onClick={() => {
-              setQuery("");
+                              setPage(1);
+                setQuery("");
               setSelectedCategory("All Treasure");
               setMinPrice("");
               setMaxPrice("");
@@ -333,9 +269,9 @@ export default function Marketplace() {
           </button>
         </div>
 
-        {!loadingListings && (
+        {!loadingListings && !listingError && (
           <p aria-live="polite" className="mt-3 text-sm text-cyan-100">
-            {visibleItems.length} matching treasures
+            {total} matching treasures{total > 0 && ` - Showing ${(displayedPage - 1) * 24 + 1}-${Math.min(displayedPage * 24, total)}`}
           </p>
         )}
 
@@ -359,7 +295,7 @@ export default function Marketplace() {
       <button
         key={category}
         type="button"
-        onClick={() => setSelectedCategory(category)}
+        onClick={() => { setPage(1); setSelectedCategory(category); }}
         className={`rounded-full border px-4 py-2 text-sm font-semibold transition-all duration-300 ${
           isActive
             ? "scale-105 border-amber-300 bg-amber-300 text-slate-950 shadow-lg shadow-amber-300/40"
@@ -387,8 +323,41 @@ export default function Marketplace() {
           ))}
         </div>
 
+        {listingError && (
+          <p role="alert" className="mt-6 rounded-xl bg-slate-950/80 p-4 text-red-200">
+            {listingError}
+          </p>
+        )}
+
+        {!loadingListings && !listingError && totalPages > 1 && (
+          <nav
+            aria-label="Treasure marketplace pages"
+            className="mt-8 flex flex-wrap items-center justify-center gap-3"
+          >
+            <button
+              type="button"
+              disabled={displayedPage <= 1}
+              onClick={() => setPage(displayedPage - 1)}
+              className="rounded-full border border-amber-300/40 bg-slate-950/80 px-4 py-2 font-bold text-amber-200 disabled:opacity-40"
+            >
+              Previous
+            </button>
+            <span className="rounded-lg bg-slate-950/80 px-3 py-2 text-sm text-white">
+              Page {displayedPage} of {totalPages}
+            </span>
+            <button
+              type="button"
+              disabled={displayedPage >= totalPages}
+              onClick={() => setPage(displayedPage + 1)}
+              className="rounded-full border border-amber-300/40 bg-slate-950/80 px-4 py-2 font-bold text-amber-200 disabled:opacity-40"
+            >
+              Next
+            </button>
+          </nav>
+        )}
+
         {visibleItems.length === 0 &&
-          !loadingListings && (
+          !loadingListings && !listingError && (
             <div className="mt-8 rounded-3xl border border-cyan-300/20 bg-white/[0.04] px-6 py-14 text-center">
               <p className="font-serif text-2xl text-amber-200">
                 No treasure found
