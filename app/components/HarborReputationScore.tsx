@@ -3,8 +3,8 @@
 import { useEffect, useState } from "react";
 
 type Props =
-  | { sellerId: string; buyerOrderId?: never; suppliedScore?: Score | null }
-  | { buyerOrderId: string; sellerId?: never; suppliedScore?: never };
+  | { sellerId: string; buyerOrderId?: never; suppliedScore?: Score | null; textColorClass?: string }
+  | { buyerOrderId: string; sellerId?: never; suppliedScore?: never; textColorClass?: never };
 
 type Score = {
   positive: number;
@@ -17,6 +17,7 @@ export default function HarborReputationScore({
   sellerId,
   buyerOrderId,
   suppliedScore,
+  textColorClass,
 }: Props) {
   const [fetchedScore, setScore] = useState<Score | null>(null);
   const [fetchUnavailable, setUnavailable] = useState(false);
@@ -70,21 +71,21 @@ export default function HarborReputationScore({
 
   return (
     <div className="mt-2 min-w-0 text-sm">
-      <p className="font-semibold text-amber-100">
+      <p className={`font-semibold ${textColorClass ?? "text-amber-100"}`}>
         {buyerOrderId ? "Buyer Reputation" : "Harbor Reputation"}
       </p>
 
       <div aria-live="polite">
         {unavailable ? (
-          <p className="text-stone-400">
+          <p className={textColorClass ?? "text-stone-400"}>
             Reputation unavailable
           </p>
         ) : !score ? (
-          <p className="text-stone-400">
+          <p className={textColorClass ?? "text-stone-400"}>
             Loading reputation...
           </p>
         ) : score.total === 0 ? (
-          <p className="text-stone-400">Not yet rated</p>
+          <p className={textColorClass ?? "text-stone-400"}>Not yet rated</p>
         ) : (
           <>
             <p className="font-bold text-amber-100">
@@ -100,7 +101,7 @@ export default function HarborReputationScore({
               </span>
             </div>
 
-            <p className="mt-1 text-xs text-stone-400">
+            <p className={`mt-1 text-xs ${textColorClass ?? "text-stone-400"}`}>
               {score.total} transaction{" "}
               {score.total === 1 ? "rating" : "ratings"}
             </p>

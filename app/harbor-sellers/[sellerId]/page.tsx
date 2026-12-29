@@ -167,10 +167,11 @@ export default function SellerStorefrontPage() {
           <HarborReputationScore
             key={sellerId}
             sellerId={sellerId}
+            textColorClass="text-cyan-300"
           />
         )}
 
-        <p className="mt-4 text-stone-300">
+        <p className="mt-4 text-cyan-300">
           Explore this seller&apos;s available treasures.
         </p>
 
