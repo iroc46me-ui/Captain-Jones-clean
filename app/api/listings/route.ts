@@ -539,7 +539,7 @@ export async function GET(request: Request) {
 
       const publicLimit = requestedSlug !== null
         ? 1
-        : freshOnly ? 5 : null;
+        : freshOnly ? 5 : 24;
 
       const publicSellers = requestedSellerId
         ? await sql`
