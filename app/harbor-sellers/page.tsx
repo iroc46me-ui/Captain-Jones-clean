@@ -9,33 +9,35 @@ type DirectorySeller = {
   name: string;
   memberYear: number;
   activeListings: number;
-  inventory: {
-    id: string;
-    slug: string;
-    title: string;
-    priceCents: number;
-    category: string;
-  }[];
 };
-
-const formatPrice = (cents: number) =>
-  new Intl.NumberFormat("en-US", {
-    style: "currency",
-    currency: "USD",
-  }).format(cents / 100);
 
 export default function HarborSellersPage() {
   const [sellers, setSellers] = useState<DirectorySeller[]>([]);
   const [directoryLoading, setDirectoryLoading] = useState(true);
   const [directoryError, setDirectoryError] = useState("");
+  const [searchInput, setSearchInput] = useState("");
+  const [search, setSearch] = useState("");
+  const [page, setPage] = useState(1);
+  const [total, setTotal] = useState(0);
+  const [totalPages, setTotalPages] = useState(1);
+  const [displayedPage, setDisplayedPage] = useState(1);
+
+  function submitSearch(value: string) {
+    setPage(1);
+    setSearch(value.trim());
+  }
+
 
   useEffect(() => {
     const controller = new AbortController();
 
     async function loadDirectory() {
+      setDirectoryLoading(true);
+      setDirectoryError("");
+      setSellers([]);
       try {
         const response = await fetch(
-          "/api/listings?directory=true",
+          `/api/listings?${new URLSearchParams({ directory: "true", search, page: String(page) })}`,
           {
             cache: "no-store",
             signal: controller.signal,
@@ -54,6 +56,9 @@ export default function HarborSellersPage() {
 
         if (!controller.signal.aborted) {
           setSellers(data.sellers);
+          setTotal(Number(data.total));
+          setTotalPages(Number(data.totalPages));
+          setDisplayedPage(Number(data.page));
         }
       } catch {
         if (!controller.signal.aborted) {
@@ -70,7 +75,7 @@ export default function HarborSellersPage() {
 
     loadDirectory();
     return () => controller.abort();
-  }, []);
+  }, [search, page]);
   const [stripeVerified, setStripeVerified] = useState<Record<string, "verified" | "pending" | "unavailable">>({});
 
   useEffect(() => {
@@ -222,6 +227,54 @@ export default function HarborSellersPage() {
             from around the Harbor.
           </p>
 
+                    <form
+            className="mt-6 flex flex-col gap-3 sm:flex-row"
+            onSubmit={(event) => {
+              event.preventDefault();
+              submitSearch(searchInput);
+            }}
+          >
+            <input
+              type="search"
+              value={searchInput}
+              maxLength={120}
+              onChange={(event) => setSearchInput(event.target.value)}
+              aria-label="Search Harbor sellers"
+              placeholder="Search sellers by name or category..."
+              className="w-full min-w-0 rounded-xl border border-amber-300/40 bg-slate-950/80 px-4 py-3 text-white"
+            />
+            <button
+              type="submit"
+              className="shrink-0 rounded-xl bg-amber-300 px-5 py-3 font-bold text-slate-950"
+            >
+              Find Sellers
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setSearchInput("");
+                submitSearch("");
+              }}
+              className="shrink-0 rounded-xl border border-amber-300/40 bg-slate-950/70 px-4 py-3 text-amber-200"
+            >
+              All Sellers
+            </button>
+          </form>
+
+          <a
+            href="/captains-locker/saved-sellers"
+            className="mt-3 inline-block rounded-full border border-cyan-300/40 bg-slate-950/70 px-4 py-2 text-sm font-bold text-cyan-200"
+          >
+            &#9733; My Saved Sellers
+          </a>
+
+          {!directoryLoading && !directoryError && (
+            <p className="mt-4 text-sm text-slate-200" aria-live="polite">
+              {total === 0
+                ? "No matching sellers"
+                : `Showing ${(displayedPage - 1) * 12 + 1}-${Math.min(displayedPage * 12, total)} of ${total} sellers`}
+            </p>
+          )}
           {directoryLoading && (
             <p className="mt-6 text-slate-200" role="status">
               Loading Harbor sellers...
@@ -236,7 +289,7 @@ export default function HarborSellersPage() {
 
           {!directoryLoading && !directoryError && sellers.length === 0 && (
             <p className="mt-6 text-slate-200">
-              No registered Harbor sellers are available yet.
+              {search ? "No sellers match your search." : "No registered Harbor sellers are available yet."}
             </p>
           )}
 
@@ -308,53 +361,44 @@ export default function HarborSellersPage() {
 
 
                   <p>&#9875; Harbor Member Since {seller.memberYear}</p>
-                  {seller.inventory.length > 0 && (
-                    <p className="break-words">
-                      Categories: {Array.from(
-                        new Set(
-                          seller.inventory.map(item => item.category)
-                        )
-                      ).join(", ")}
-                    </p>
-                  )}
-                  <HarborReputationScore sellerId={seller.id} />
+
+<HarborReputationScore sellerId={seller.id} />
 
 
                   <p>&#128230; {seller.activeListings} Active {seller.activeListings === 1 ? "Listing" : "Listings"}</p>
                 </div>
 
-                <div
-                  id={seller.name
-                    .replaceAll(" ", "-")
-                    .replaceAll("'", "")
-                    .toLowerCase()}
-                  className="mt-8"
-                >
-                  <h3 className="text-xl font-black text-amber-200">
-                    Seller Inventory
-                  </h3>
 
-                  <div className="mt-4 space-y-3">
-                    {seller.inventory.length === 0 && (
-                      <p className="text-sm text-slate-300">
-                        No active treasures at the moment.
-                      </p>
-                    )}
-                    {seller.inventory.map((item) => (
-                      <a
-                        key={item.id}
-                        href={`/listing/${encodeURIComponent(item.slug)}`}
-                        className="block rounded-xl border border-white/10 bg-black/35 p-4 font-bold text-white transition hover:border-amber-300/40 hover:bg-black/55"
-                      >
-                        {item.title} &mdash; {formatPrice(item.priceCents)}
-                      </a>
-                    ))}
-                  </div>
-                </div>
               </article>
             ))}
           </div>
 
+          {!directoryLoading && !directoryError && totalPages > 1 && (
+            <nav
+              aria-label="Seller directory pages"
+              className="mt-8 flex flex-wrap items-center justify-center gap-3"
+            >
+              <button
+                type="button"
+                disabled={displayedPage <= 1}
+                onClick={() => setPage(displayedPage - 1)}
+                className="rounded-full border border-amber-300/40 bg-slate-950/80 px-4 py-2 font-bold text-amber-200 disabled:opacity-40"
+              >
+                Previous
+              </button>
+              <span className="rounded-lg bg-slate-950/70 px-3 py-2 text-sm text-white">
+                Page {displayedPage} of {totalPages}
+              </span>
+              <button
+                type="button"
+                disabled={displayedPage >= totalPages}
+                onClick={() => setPage(displayedPage + 1)}
+                className="rounded-full border border-amber-300/40 bg-slate-950/80 px-4 py-2 font-bold text-amber-200 disabled:opacity-40"
+              >
+                Next
+              </button>
+            </nav>
+          )}
           <a
             href="/"
             className="mt-10 inline-block rounded-full border border-amber-300/40 bg-slate-950/70 px-6 py-3 font-black text-amber-200 transition hover:bg-amber-300 hover:text-slate-950"

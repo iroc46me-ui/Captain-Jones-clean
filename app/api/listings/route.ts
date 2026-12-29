@@ -257,39 +257,102 @@ export async function GET(request: Request) {
     if (!includeInactive) {
       const requestedSellerId = url.searchParams.get("sellerId");
       if (url.searchParams.get("directory") === "true") {
-        const directorySellers = await sql`
-          SELECT
-            s."id",
-            s."name",
-            EXTRACT(YEAR FROM s."createdAt")::int AS "memberYear",
-            COUNT(l."id")::int AS "activeListings",
-            COALESCE(
-              jsonb_agg(
-                jsonb_build_object(
-                  'id', l."id",
-                  'slug', l."slug",
-                  'title', l."title",
-                  'priceCents', l."priceCents",
-                  'category', l."category"
+        const search = (url.searchParams.get("search") ?? "").trim();
+        const requestedPage = Number(url.searchParams.get("page") ?? "1");
+        const pageSize = 12;
+
+        if (
+          search.length > 120 ||
+          !Number.isSafeInteger(requestedPage) ||
+          requestedPage < 1 ||
+          requestedPage > 100000
+        ) {
+          return NextResponse.json(
+            { success: false, error: "Invalid directory search." },
+            { status: 400 }
+          );
+        }
+
+        const result = await sql`
+          WITH matching AS (
+            SELECT s."id", s."name", s."createdAt"
+            FROM "Seller" s
+            WHERE s."userId" IS NOT NULL
+              AND (
+                strpos(lower(s."name"), lower(${search})) > 0
+                OR EXISTS (
+                  SELECT 1
+                  FROM "Listing" l
+                  WHERE l."sellerId" = s."id"
+                    AND l."status" = 'ACTIVE'
+                    AND strpos(lower(l."category"), lower(${search})) > 0
                 )
-                ORDER BY l."createdAt" DESC
-              ) FILTER (WHERE l."id" IS NOT NULL),
+              )
+          ),
+          totals AS (
+            SELECT COUNT(*)::int AS total FROM matching
+          ),
+          bounds AS (
+            SELECT total,
+              GREATEST(1, LEAST(
+                ${requestedPage}::int,
+                CEIL(total::numeric / ${pageSize})::int
+              )) AS page
+            FROM totals
+          ),
+          selected AS (
+            SELECT m.*
+            FROM matching m
+            ORDER BY lower(m."name"), m."id"
+            LIMIT ${pageSize}
+            OFFSET (
+              SELECT (page - 1) * ${pageSize} FROM bounds
+            )
+          ),
+          cards AS (
+            SELECT
+              s."id",
+              s."name",
+              EXTRACT(YEAR FROM s."createdAt")::int AS "memberYear",
+              COUNT(l."id")::int AS "activeListings"
+            FROM selected s
+            LEFT JOIN "Listing" l
+              ON l."sellerId" = s."id"
+              AND l."status" = 'ACTIVE'
+            GROUP BY s."id", s."name", s."createdAt"
+          )
+          SELECT
+            b.total,
+            b.page,
+            COALESCE(
+              (
+                SELECT jsonb_agg(
+                  to_jsonb(c)
+                  ORDER BY lower(c."name"), c."id"
+                )
+                FROM cards c
+              ),
               '[]'::jsonb
-            ) AS "inventory"
-          FROM "Seller" s
-          LEFT JOIN "Listing" l
-            ON l."sellerId" = s."id"
-            AND l."status" = 'ACTIVE'
-          WHERE s."userId" IS NOT NULL
-          GROUP BY s."id", s."name", s."createdAt"
-          ORDER BY s."name", s."id"
+            ) AS sellers
+          FROM bounds b
         `;
 
+        const total = Number(result[0]?.total ?? 0);
+        const page = Number(result[0]?.page ?? 1);
+
         return NextResponse.json(
-          { success: true, sellers: directorySellers },
+          {
+            success: true,
+            sellers: result[0]?.sellers ?? [],
+            total,
+            page,
+            pageSize,
+            totalPages: Math.max(1, Math.ceil(total / pageSize)),
+          },
           { headers: { "Cache-Control": "no-store" } }
         );
       }
+
       const publicSellers = requestedSellerId
         ? await sql`
             SELECT "id", "name", "harborArtworkId"
