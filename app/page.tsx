@@ -633,7 +633,7 @@ function SellerProfiles() {
                 <p>&#128230; Ships Throughout the United States</p>
                 <p>&#9875; Harbor Member Since 2026</p>
               </div>
-              <p>&#9733;&#9733;&#9733;&#9733;&#9733; 5.0 Harbor Rating</p>
+              <p>Transaction-based Harbor Reputation</p>
               <p>&#9889; Replies Within 24 Hours</p>
               <p>&#127919; Specialty: Curated Treasure Finds</p>
 
@@ -1003,7 +1003,7 @@ function HarborReputation() {
           </p>
 
           <p>
-            &#8226; Buyers may someday leave ratings, reviews, and notes about their experience.
+            &#8226; Buyers and sellers can leave positive or negative feedback on eligible transactions.
           </p>
 
           <p>

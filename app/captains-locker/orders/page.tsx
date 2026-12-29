@@ -2,6 +2,7 @@
 "use client";
 
 import Link from "next/link";
+import HarborFeedback from "../../components/HarborFeedback";
 import { useAuth } from "@clerk/nextjs";
 import { useEffect, useState } from "react";
 
@@ -16,6 +17,8 @@ type LocalOrder = {
 };
 
 type BuyerOrder = {
+  feedbackEligible?: boolean;
+  submittedFeedback?: boolean | null;
   id: string;
   stripeCheckoutSessionId: string;
   amountCents: number;
@@ -206,6 +209,12 @@ export default function OrdersPage() {
                       >
                         Order Details / Report a Problem
                       </Link>
+                      <HarborFeedback
+                        orderId={order.id}
+                        role="buyer"
+                        eligible={order.feedbackEligible === true}
+                        submitted={order.submittedFeedback ?? null}
+                      />
                       <Link
                         href={`/listing/${order.listingSlug}`}
                         className="rounded-full border border-cyan-300/30 bg-cyan-300/10 px-5 py-2.5 text-sm font-bold text-cyan-100"

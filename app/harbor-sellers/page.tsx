@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { sellers } from "../../lib/sellers";
+import HarborReputationScore from "../components/HarborReputationScore";
 
 export default function HarborSellersPage() {
   const [stripeVerified, setStripeVerified] = useState<Record<string, "verified" | "pending" | "unavailable">>({});
@@ -223,7 +224,7 @@ export default function HarborSellersPage() {
                   <p>&#10003; Trusted Harbor Seller</p>
                   <p>&#128230; Ships Throughout the United States</p>
                   <p>&#9875; {seller.memberSince}</p>
-                  <p>&#9733;&#9733;&#9733;&#9733;&#9733; {seller.rating}</p>
+                  <HarborReputationScore sellerId={seller.id} />
                   <p>&#9889; {seller.response}</p>
                   <p>&#127919; Specialty: {seller.specialty}</p>
                   <p>&#128230; {seller.listings} Active {seller.listings === 1 ? "Listing" : "Listings"}</p>

@@ -1,0 +1,106 @@
+"use client";
+
+import { useEffect, useState } from "react";
+
+type Props =
+  | { sellerId: string; buyerOrderId?: never }
+  | { buyerOrderId: string; sellerId?: never };
+
+type Score = {
+  positive: number;
+  negative: number;
+  total: number;
+  percentPositive: number | null;
+};
+
+export default function HarborReputationScore({
+  sellerId,
+  buyerOrderId,
+}: Props) {
+  const [score, setScore] = useState<Score | null>(null);
+  const [unavailable, setUnavailable] = useState(false);
+
+  useEffect(() => {
+    const controller = new AbortController();
+
+    setScore(null);
+    setUnavailable(false);
+
+    const query = sellerId !== undefined
+      ? new URLSearchParams({ sellerId })
+      : new URLSearchParams({
+          buyerOrderId: buyerOrderId || "",
+        });
+
+    async function load() {
+      try {
+        const response = await fetch(
+          `/api/harbor-reputation?${query}`,
+          {
+            cache: "no-store",
+            signal: controller.signal,
+          }
+        );
+
+        const data = await response.json();
+
+        if (!response.ok || !data.success) {
+          throw new Error("Reputation unavailable.");
+        }
+
+        if (!controller.signal.aborted) {
+          setScore(data);
+        }
+      } catch {
+        if (!controller.signal.aborted) {
+          setUnavailable(true);
+        }
+      }
+    }
+
+    load();
+    return () => controller.abort();
+  }, [sellerId, buyerOrderId]);
+
+  return (
+    <div className="mt-2 min-w-0 text-sm">
+      <p className="font-semibold text-amber-100">
+        {buyerOrderId ? "Buyer Reputation" : "Harbor Reputation"}
+      </p>
+
+      <div aria-live="polite">
+        {unavailable ? (
+          <p className="text-stone-400">
+            Reputation unavailable
+          </p>
+        ) : !score ? (
+          <p className="text-stone-400">
+            Loading reputation...
+          </p>
+        ) : score.total === 0 ? (
+          <p className="text-stone-400">Not yet rated</p>
+        ) : (
+          <>
+            <p className="font-bold text-amber-100">
+              {score.percentPositive}% positive
+            </p>
+
+            <div className="mt-1 flex flex-wrap gap-x-3 gap-y-1">
+              <span className="text-emerald-200">
+                {"\uD83D\uDC4D"} {score.positive} positive
+              </span>
+              <span className="text-rose-300">
+                {"\uD83D\uDC4E"} {score.negative} negative
+              </span>
+            </div>
+
+            <p className="mt-1 text-xs text-stone-400">
+              {score.total} transaction{" "}
+              {score.total === 1 ? "rating" : "ratings"}
+            </p>
+          </>
+        )}
+      </div>
+    </div>
+  );
+}

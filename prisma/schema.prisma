@@ -77,6 +77,11 @@ model Listing {
   updatedAt DateTime @updatedAt
 }
 model Order {
+  // DJJT-51: Verified two-way transaction feedback.
+  buyerFeedback     Boolean?
+  buyerFeedbackAt   DateTime?
+  sellerFeedback    Boolean?
+  sellerFeedbackAt  DateTime?
   id String @id @default(cuid())
 
   listingId String  @unique

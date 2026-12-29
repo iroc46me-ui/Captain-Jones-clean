@@ -118,6 +118,25 @@ export async function GET(request: Request) {
 o."deliveredAt",
         o."deliveryVerifiedAt",
 o."inspectionEndsAt",
+        o."sellerFeedback" AS "submittedFeedback",
+        (
+          o."buyerUserId" IS NOT NULL
+          AND EXISTS (
+            SELECT 1 FROM "Seller" feedback_seller
+            WHERE feedback_seller."id" = o."sellerId"
+              AND feedback_seller."userId" IS NOT NULL
+              AND feedback_seller."userId" <> o."buyerUserId"
+          )
+          AND LEFT(o."stripeCheckoutSessionId", 8) = 'cs_live_'
+          AND o."deliveryVerifiedAt" IS NOT NULL
+          AND o."inspectionEndsAt" =
+              o."deliveryVerifiedAt" + interval '72 hours'
+          AND o."inspectionEndsAt" <=
+              (statement_timestamp() AT TIME ZONE 'UTC')
+          AND o."inspectionEndsAt" + interval '30 days' >
+              (statement_timestamp() AT TIME ZONE 'UTC')
+          AND o."sellerFeedback" IS NULL
+        ) AS "feedbackEligible",
 o."buyerReportedProblemAt",
 o."sellerTransferStatus",
         (EXISTS (SELECT 1 FROM "PaymentRiskEvent" r WHERE r."stripePaymentIntentId" = o."stripePaymentIntentId")

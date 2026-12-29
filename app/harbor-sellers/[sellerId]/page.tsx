@@ -2,6 +2,7 @@
 "use client";
 
 import Link from "next/link";
+import HarborReputationScore from "../../components/HarborReputationScore";
 import { getSellerById } from "../../../lib/sellers";
 import { getHarborArtwork } from "../../../lib/harbor-artwork";
 import { useParams } from "next/navigation";
@@ -131,6 +132,12 @@ export default function SellerStorefrontPage() {
             ? "Loading Storefront..."
             : sellerName || "Seller Storefront"}
         </h1>
+        {!loading && !error && sellerName && (
+          <HarborReputationScore
+            key={sellerId}
+            sellerId={sellerId}
+          />
+        )}
 
         <p className="mt-4 text-stone-300">
           Explore this seller&apos;s available treasures.

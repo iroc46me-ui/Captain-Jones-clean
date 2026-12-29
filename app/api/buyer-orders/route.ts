@@ -63,6 +63,21 @@ export async function GET() {
         o."deliveredAt",
         o."deliveryVerifiedAt",
         o."inspectionEndsAt",
+        o."buyerFeedback" AS "submittedFeedback",
+        (
+          o."buyerUserId" IS NOT NULL
+          AND s."userId" IS NOT NULL
+          AND o."buyerUserId" <> s."userId"
+          AND LEFT(o."stripeCheckoutSessionId", 8) = 'cs_live_'
+          AND o."deliveryVerifiedAt" IS NOT NULL
+          AND o."inspectionEndsAt" =
+              o."deliveryVerifiedAt" + interval '72 hours'
+          AND o."inspectionEndsAt" <=
+              (statement_timestamp() AT TIME ZONE 'UTC')
+          AND o."inspectionEndsAt" + interval '30 days' >
+              (statement_timestamp() AT TIME ZONE 'UTC')
+          AND o."buyerFeedback" IS NULL
+        ) AS "feedbackEligible",
         o."buyerReportedProblemAt",
         o."createdAt",
         l."slug" AS "listingSlug",

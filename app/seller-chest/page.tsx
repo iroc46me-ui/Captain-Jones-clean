@@ -1,6 +1,8 @@
 "use client";
 
 import Link from "next/link";
+import HarborReputationScore from "../components/HarborReputationScore";
+import HarborFeedback from "../components/HarborFeedback";
 import ClaimYourHarbor from "../components/ClaimYourHarbor";
 import { STANDARD_HARBOR_FEE_PERCENT, FOUNDING_HARBOR_FEE_PERCENT } from "../../lib/harbor-fees";
 import { useEffect, useMemo, useState } from "react";
@@ -21,6 +23,8 @@ type DatabaseListing = {
   seller: string;
 };
 type SellerOrder = {
+  feedbackEligible?: boolean;
+  submittedFeedback?: boolean | null;
   id: string;
   amountCents: number;
   itemAmountCents?: number | null;
@@ -733,6 +737,13 @@ async function markOrderShipped(orderId: string) {
             {order.sellerTransferStatus === "RELEASING" && <p className="mt-1 text-sm text-amber-200">Seller transfer being reviewed.</p>}
             {order.sellerTransferStatus === "TRANSFER_REVIEW" && <p className="mt-1 text-sm text-amber-200">Seller transfer requires review.</p>}
             {order.sellerTransferStatus === "TRANSFERRED" && <p className="mt-1 text-sm text-emerald-200">Seller transfer recorded — bank payout is separate.</p>}
+            <HarborReputationScore buyerOrderId={order.id} />
+            <HarborFeedback
+              orderId={order.id}
+              role="seller"
+              eligible={order.feedbackEligible === true}
+              submitted={order.submittedFeedback ?? null}
+            />
           </div>
         ))}
       </div>
