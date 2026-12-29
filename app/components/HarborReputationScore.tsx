@@ -3,8 +3,8 @@
 import { useEffect, useState } from "react";
 
 type Props =
-  | { sellerId: string; buyerOrderId?: never }
-  | { buyerOrderId: string; sellerId?: never };
+  | { sellerId: string; buyerOrderId?: never; suppliedScore?: Score | null }
+  | { buyerOrderId: string; sellerId?: never; suppliedScore?: never };
 
 type Score = {
   positive: number;
@@ -16,11 +16,17 @@ type Score = {
 export default function HarborReputationScore({
   sellerId,
   buyerOrderId,
+  suppliedScore,
 }: Props) {
-  const [score, setScore] = useState<Score | null>(null);
-  const [unavailable, setUnavailable] = useState(false);
+  const [fetchedScore, setScore] = useState<Score | null>(null);
+  const [fetchUnavailable, setUnavailable] = useState(false);
+  const supplied = suppliedScore !== undefined;
+  const score = supplied ? suppliedScore : fetchedScore;
+  const unavailable = supplied
+    ? suppliedScore === null : fetchUnavailable;
 
   useEffect(() => {
+    if (supplied) return;
     const controller = new AbortController();
 
     setScore(null);
@@ -60,7 +66,7 @@ export default function HarborReputationScore({
 
     load();
     return () => controller.abort();
-  }, [sellerId, buyerOrderId]);
+  }, [sellerId, buyerOrderId, supplied]);
 
   return (
     <div className="mt-2 min-w-0 text-sm">

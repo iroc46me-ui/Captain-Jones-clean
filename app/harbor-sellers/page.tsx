@@ -3,12 +3,14 @@
 import { useEffect, useState } from "react";
 import { getSellerById } from "../../lib/sellers";
 import HarborReputationScore from "../components/HarborReputationScore";
+import type { ReputationScore } from "../../lib/harbor-seller-reputation";
 
 type DirectorySeller = {
   id: string;
   name: string;
   memberYear: number;
   activeListings: number;
+  reputation: ReputationScore | null;
 };
 
 export default function HarborSellersPage() {
@@ -362,7 +364,7 @@ export default function HarborSellersPage() {
 
                   <p>&#9875; Harbor Member Since {seller.memberYear}</p>
 
-<HarborReputationScore sellerId={seller.id} />
+<HarborReputationScore sellerId={seller.id} suppliedScore={seller.reputation ?? null} />
 
 
                   <p>&#128230; {seller.activeListings} Active {seller.activeListings === 1 ? "Listing" : "Listings"}</p>

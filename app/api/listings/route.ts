@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { neon } from "@neondatabase/serverless";
 import { ensureUser } from "../../../lib/ensure-user";
+import { getSellerReputations, type ReputationScore } from "../../../lib/harbor-seller-reputation";
 
 async function getCurrentSeller(databaseUrl: string) {
   const user = await ensureUser();
@@ -339,11 +340,29 @@ export async function GET(request: Request) {
 
         const total = Number(result[0]?.total ?? 0);
         const page = Number(result[0]?.page ?? 1);
+        const sellers = (result[0]?.sellers ?? []) as {
+          id: string;
+          name: string;
+          memberYear: number;
+          activeListings: number;
+        }[];
+
+        let scores = new Map<string, ReputationScore>();
+        try {
+          scores = await getSellerReputations(
+            sql, sellers.map((seller) => seller.id)
+          );
+        } catch {
+          console.error("Directory reputation retrieval failed.");
+        }
 
         return NextResponse.json(
           {
             success: true,
-            sellers: result[0]?.sellers ?? [],
+            sellers: sellers.map((seller) => ({
+              ...seller,
+              reputation: scores.get(seller.id) ?? null,
+            })),
             total,
             page,
             pageSize,

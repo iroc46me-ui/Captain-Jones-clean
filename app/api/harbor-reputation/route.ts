@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { auth } from "@clerk/nextjs/server";
 import { neon } from "@neondatabase/serverless";
+import { getSellerReputations } from "../../../lib/harbor-seller-reputation";
 
 export const dynamic = "force-dynamic";
 
@@ -165,30 +166,8 @@ export async function GET(request: Request) {
     let rows;
 
     if (sellerId !== null) {
-      rows = await sql`
-        SELECT
-          COUNT(*) FILTER (
-            WHERE o."buyerFeedback" IS TRUE
-          )::int AS positive,
-          COUNT(*) FILTER (
-            WHERE o."buyerFeedback" IS FALSE
-          )::int AS negative
-        FROM "Order" o
-        JOIN "Seller" s ON s."id" = o."sellerId"
-        WHERE o."sellerId" = ${sellerId}
-          AND o."buyerUserId" IS NOT NULL
-          AND s."userId" IS NOT NULL
-          AND o."buyerUserId" <> s."userId"
-          AND LEFT(o."stripeCheckoutSessionId", 8) = 'cs_live_'
-          AND o."deliveryVerifiedAt" IS NOT NULL
-          AND o."inspectionEndsAt" IS NOT NULL
-          AND o."buyerFeedback" IS NOT NULL
-          AND (
-            o."sellerFeedback" IS NOT NULL
-            OR o."inspectionEndsAt" + interval '30 days'
-               <= (statement_timestamp() AT TIME ZONE 'UTC')
-          )
-      `;
+      const scores = await getSellerReputations(sql, [sellerId]);
+      rows = [scores.get(sellerId)];
     } else {
       const { userId } = await auth();
 
