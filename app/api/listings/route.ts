@@ -256,6 +256,40 @@ export async function GET(request: Request) {
 
     if (!includeInactive) {
       const requestedSellerId = url.searchParams.get("sellerId");
+      if (url.searchParams.get("directory") === "true") {
+        const directorySellers = await sql`
+          SELECT
+            s."id",
+            s."name",
+            EXTRACT(YEAR FROM s."createdAt")::int AS "memberYear",
+            COUNT(l."id")::int AS "activeListings",
+            COALESCE(
+              jsonb_agg(
+                jsonb_build_object(
+                  'id', l."id",
+                  'slug', l."slug",
+                  'title', l."title",
+                  'priceCents', l."priceCents",
+                  'category', l."category"
+                )
+                ORDER BY l."createdAt" DESC
+              ) FILTER (WHERE l."id" IS NOT NULL),
+              '[]'::jsonb
+            ) AS "inventory"
+          FROM "Seller" s
+          LEFT JOIN "Listing" l
+            ON l."sellerId" = s."id"
+            AND l."status" = 'ACTIVE'
+          WHERE s."userId" IS NOT NULL
+          GROUP BY s."id", s."name", s."createdAt"
+          ORDER BY s."name", s."id"
+        `;
+
+        return NextResponse.json(
+          { success: true, sellers: directorySellers },
+          { headers: { "Cache-Control": "no-store" } }
+        );
+      }
       const publicSellers = requestedSellerId
         ? await sql`
             SELECT "id", "name", "harborArtworkId"

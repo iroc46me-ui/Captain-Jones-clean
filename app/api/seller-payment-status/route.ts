@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { neon } from "@neondatabase/serverless";
 import { auth } from "@clerk/nextjs/server";
-import { getSellerById } from "../../../lib/sellers";
+
 
 export const dynamic = "force-dynamic";
 
@@ -61,14 +61,7 @@ export async function GET(request: Request) {
       sellerId = String(ownedSellers[0].id);
     }
 
-    const sellerInfo = getSellerById(sellerId);
 
-    if (!sellerInfo) {
-      return NextResponse.json(
-        { ok: false, error: "Seller not found" },
-        { status: 404 }
-      );
-    }
 
     if (!databaseUrl) {
       return temporarilyUnavailable();
@@ -77,14 +70,21 @@ export async function GET(request: Request) {
     const sql = neon(databaseUrl);
 
     const rows = await sql`
-      SELECT "stripeAccountId"
+      SELECT "stripeAccountId", "name"
       FROM "Seller"
       WHERE "id" = ${sellerId}
       LIMIT 1
     `;
 
-    const stripeAccountId =
-      rows.length > 0 ? rows[0].stripeAccountId : null;
+    if (rows.length !== 1) {
+      return NextResponse.json(
+        { ok: false, error: "Seller not found" },
+        { status: 404 }
+      );
+    }
+
+    const sellerInfo = rows[0];
+    const stripeAccountId = sellerInfo.stripeAccountId;
 
     if (!stripeAccountId) {
       return NextResponse.json({

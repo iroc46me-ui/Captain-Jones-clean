@@ -1,10 +1,76 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { sellers } from "../../lib/sellers";
+import { getSellerById } from "../../lib/sellers";
 import HarborReputationScore from "../components/HarborReputationScore";
 
+type DirectorySeller = {
+  id: string;
+  name: string;
+  memberYear: number;
+  activeListings: number;
+  inventory: {
+    id: string;
+    slug: string;
+    title: string;
+    priceCents: number;
+    category: string;
+  }[];
+};
+
+const formatPrice = (cents: number) =>
+  new Intl.NumberFormat("en-US", {
+    style: "currency",
+    currency: "USD",
+  }).format(cents / 100);
+
 export default function HarborSellersPage() {
+  const [sellers, setSellers] = useState<DirectorySeller[]>([]);
+  const [directoryLoading, setDirectoryLoading] = useState(true);
+  const [directoryError, setDirectoryError] = useState("");
+
+  useEffect(() => {
+    const controller = new AbortController();
+
+    async function loadDirectory() {
+      try {
+        const response = await fetch(
+          "/api/listings?directory=true",
+          {
+            cache: "no-store",
+            signal: controller.signal,
+          }
+        );
+
+        const data = await response.json();
+
+        if (
+          !response.ok ||
+          data.success !== true ||
+          !Array.isArray(data.sellers)
+        ) {
+          throw new Error("Unable to load seller directory.");
+        }
+
+        if (!controller.signal.aborted) {
+          setSellers(data.sellers);
+        }
+      } catch {
+        if (!controller.signal.aborted) {
+          setDirectoryError(
+            "The seller directory is temporarily unavailable."
+          );
+        }
+      } finally {
+        if (!controller.signal.aborted) {
+          setDirectoryLoading(false);
+        }
+      }
+    }
+
+    loadDirectory();
+    return () => controller.abort();
+  }, []);
   const [stripeVerified, setStripeVerified] = useState<Record<string, "verified" | "pending" | "unavailable">>({});
 
   useEffect(() => {
@@ -45,7 +111,7 @@ export default function HarborSellersPage() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [sellers]);
 
     const [savedSellerIds, setSavedSellerIds] = useState<string[]>([]);
   const [savingSellerId, setSavingSellerId] = useState<string | null>(null);
@@ -132,7 +198,7 @@ export default function HarborSellersPage() {
       className="min-h-screen bg-slate-950 bg-cover bg-center bg-fixed bg-no-repeat text-white"
       style={{
         backgroundImage: "url('/harbor-sellers-background.png')",
-      }}  
+      }}
     >
       <div className="min-h-screen bg-slate-950/5">
         <section className="mx-auto w-full max-w-7xl px-4 py-8 sm:px-6 sm:py-12 lg:py-16">
@@ -152,19 +218,37 @@ export default function HarborSellersPage() {
   </div>
 )}
           <p className="mt-5 max-w-3xl text-lg leading-8 text-slate-200">
-            Trusted sellers, unusual treasures, and independent storefronts
+            Discover sellers, unusual treasures, and independent storefronts
             from around the Harbor.
           </p>
+
+          {directoryLoading && (
+            <p className="mt-6 text-slate-200" role="status">
+              Loading Harbor sellers...
+            </p>
+          )}
+
+          {directoryError && (
+            <p className="mt-6 text-amber-200" role="alert">
+              {directoryError}
+            </p>
+          )}
+
+          {!directoryLoading && !directoryError && sellers.length === 0 && (
+            <p className="mt-6 text-slate-200">
+              No registered Harbor sellers are available yet.
+            </p>
+          )}
 
           <div className="mt-8 grid min-w-0 gap-5 lg:grid-cols-2">
             {sellers.map((seller) => (
               <article
-                key={seller.name}
+                key={seller.id}
                 className="min-w-0 rounded-2xl border border-amber-300/35 bg-slate-950/10 p-4 shadow-lg sm:p-6"
               >
                 <div className="flex min-w-0 flex-col gap-4 sm:flex-row sm:items-start">
                   <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full border border-amber-300/30 bg-slate-950/20 text-4xl sm:h-20 sm:w-20">
-                    {seller.icon}
+                    {getSellerById(seller.id)?.icon ?? "\u2693"}
                   </div>
 
                   <div>
@@ -219,15 +303,24 @@ export default function HarborSellersPage() {
                 </div>
 
                 <div className="mt-7 space-y-2 text-slate-200">
-                  <p>&#128205; {seller.location}</p>
-                  <p>&#9874; {seller.category}</p>
-                  <p>&#10003; Trusted Harbor Seller</p>
-                  <p>&#128230; Ships Throughout the United States</p>
-                  <p>&#9875; {seller.memberSince}</p>
+
+
+
+
+                  <p>&#9875; Harbor Member Since {seller.memberYear}</p>
+                  {seller.inventory.length > 0 && (
+                    <p className="break-words">
+                      Categories: {Array.from(
+                        new Set(
+                          seller.inventory.map(item => item.category)
+                        )
+                      ).join(", ")}
+                    </p>
+                  )}
                   <HarborReputationScore sellerId={seller.id} />
-                  <p>&#9889; {seller.response}</p>
-                  <p>&#127919; Specialty: {seller.specialty}</p>
-                  <p>&#128230; {seller.listings} Active {seller.listings === 1 ? "Listing" : "Listings"}</p>
+
+
+                  <p>&#128230; {seller.activeListings} Active {seller.activeListings === 1 ? "Listing" : "Listings"}</p>
                 </div>
 
                 <div
@@ -242,13 +335,18 @@ export default function HarborSellersPage() {
                   </h3>
 
                   <div className="mt-4 space-y-3">
+                    {seller.inventory.length === 0 && (
+                      <p className="text-sm text-slate-300">
+                        No active treasures at the moment.
+                      </p>
+                    )}
                     {seller.inventory.map((item) => (
                       <a
-                        key={item.title}
-                        href={item.href}
+                        key={item.id}
+                        href={`/listing/${encodeURIComponent(item.slug)}`}
                         className="block rounded-xl border border-white/10 bg-black/35 p-4 font-bold text-white transition hover:border-amber-300/40 hover:bg-black/55"
                       >
-                        {item.title} &mdash; {item.price}
+                        {item.title} &mdash; {formatPrice(item.priceCents)}
                       </a>
                     ))}
                   </div>
