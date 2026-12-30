@@ -3,7 +3,7 @@ import Stripe from "stripe";
 import { neon } from "@neondatabase/serverless";
 import { randomUUID } from "node:crypto";
 import { QUOTED_SHIPPING, validQuoteId, validShippingZip, MAX_SHIPPING_PAYMENT_CENTS } from "../../../lib/harbor-shipping-quotes";
-import { getHarborSaleBreakdown } from "../../../lib/harbor-fees";
+import { getHarborFeePercent, getHarborSaleBreakdown } from "../../../lib/harbor-fees";
 import { checkoutShippingDestination, INCLUDED_SHIPPING, DESTINATION_SOURCE, DESTINATION_REVIEW } from "../../../lib/harbor-shipping";
 
 import { riskTypes, testReviewIngestionEnabled, parseRiskEvent } from "../../../lib/harbor-payment-review";
@@ -488,6 +488,52 @@ listing.reservedByUserId !== buyerUserId ||
         return NextResponse.json({ ok: false, error: "Missing quoted shipping reservation." }, { status: 409 });
       }
       const totalCents = priceCents + shippingCents;
+
+      // Direct payments must match the existing seller commission policy.
+      if (event.account) {
+        const sellers = await sql`
+          SELECT "foundingCrewJoinedAt", "foundingFeeStartsAt", "foundingFeeEndsAt"
+          FROM "Seller"
+          WHERE "id" = ${sellerId}
+            AND "stripeAccountId" = ${event.account}
+          LIMIT 1
+        `;
+
+        if (
+          sellers.length !== 1 ||
+          !Number.isSafeInteger(session.created) ||
+          session.created <= 0
+        ) {
+          return NextResponse.json(
+            { error: "Seller commission eligibility could not be verified." },
+            { status: 409 }
+          );
+        }
+
+        const expectedFee = getHarborFeePercent(
+          {
+            foundingCrewJoinedAt: sellers[0].foundingCrewJoinedAt,
+            foundingFeeStartsAt: sellers[0].foundingFeeStartsAt,
+            foundingFeeEndsAt: sellers[0].foundingFeeEndsAt,
+          },
+          new Date(session.created * 1000)
+        );
+
+        const expectedBreakdown = getHarborSaleBreakdown(
+          priceCents, shippingCents, 0, expectedFee
+        );
+
+        if (
+          metadata.feePercent !== String(expectedFee) ||
+          harborFeeInCents !== expectedBreakdown.harborFeeCents ||
+          sellerAmountInCents !== expectedBreakdown.sellerProceedsCents
+        ) {
+          return NextResponse.json(
+            { error: "Seller commission does not match the approved fee policy." },
+            { status: 409 }
+          );
+        }
+      }
       if (
         harborFeeInCents + sellerAmountInCents !==
         totalCents
