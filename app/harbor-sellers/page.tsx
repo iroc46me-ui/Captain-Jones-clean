@@ -98,7 +98,7 @@ export default function HarborSellersPage() {
               seller.id,
               !response.ok || data.ok !== true
                 ? "unavailable"
-                : data.readyForPayouts === true
+                : data.readyForPayments === true
                   ? "verified"
                   : "pending"
             ] as const;
@@ -334,7 +334,7 @@ export default function HarborSellersPage() {
                     {stripeVerified[seller.id] === "verified" && (
                       <div className="mt-3">
                         <span className="inline-flex max-w-full items-center rounded-full border border-emerald-400/50 bg-emerald-950/60 px-3 py-2 text-xs font-bold text-emerald-300 sm:text-sm">
-                          &#10003; Stripe Verified &mdash; Ready for Payouts
+                          &#10003; Stripe Verified &mdash; Ready to Accept Payments
                         </span>
                       </div>
                     )}

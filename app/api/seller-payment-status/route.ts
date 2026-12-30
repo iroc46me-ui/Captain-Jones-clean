@@ -93,6 +93,9 @@ export async function GET(request: Request) {
         sellerName: sellerInfo.name,
         connected: false,
         readyForPayouts: false,
+        readyForPayments: false,
+        merchantCompatible: false,
+        cardPaymentStatus: null,
         transferStatus: null,
         hasCurrentRequirements: false,
       });
@@ -111,6 +114,9 @@ export async function GET(request: Request) {
       "include[1]",
       "configuration.recipient"
     );
+
+    url.searchParams.append("include[2]", "configuration.merchant");
+    url.searchParams.append("include[3]", "defaults");
 
     const response = await fetch(url.toString(), {
       method: "GET",
@@ -132,6 +138,24 @@ export async function GET(request: Request) {
       return temporarilyUnavailable();
     }
 
+    if (data.id !== stripeAccountId) {
+      return temporarilyUnavailable();
+    }
+
+    const merchantCompatible =
+      data.dashboard === "full" &&
+      data.defaults?.responsibilities?.fees_collector === "stripe" &&
+      data.defaults?.responsibilities?.losses_collector === "stripe" &&
+      data.configuration?.merchant?.applied === true;
+
+    const cardPaymentStatus =
+      data.configuration?.merchant?.capabilities
+        ?.card_payments?.status ?? null;
+
+    const readyForPayments =
+      merchantCompatible &&
+      cardPaymentStatus === "active";
+
     const transferStatus =
       data.configuration?.recipient?.capabilities?.stripe_balance
         ?.stripe_transfers?.status ?? null;
@@ -150,6 +174,9 @@ export async function GET(request: Request) {
       connected: true,
       // Connected account identifiers remain server-side.
       readyForPayouts,
+      readyForPayments,
+      merchantCompatible,
+      cardPaymentStatus,
       transferStatus,
       hasCurrentRequirements,
     });

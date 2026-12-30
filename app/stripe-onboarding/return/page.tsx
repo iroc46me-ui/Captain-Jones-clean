@@ -5,8 +5,8 @@ import { useEffect, useState } from "react";
 
 type PaymentStatus = {
   ok: boolean;
-  readyForPayouts?: boolean;
-  transferStatus?: string | null;
+  readyForPayments?: boolean;
+  cardPaymentStatus?: string | null;
   hasCurrentRequirements?: boolean;
   error?: string;
 };
@@ -37,7 +37,7 @@ export default function StripeOnboardingReturnPage() {
     checkSellerStatus();
   }, []);
 
-  const ready = status?.ok && status?.readyForPayouts === true;
+  const ready = status?.ok && status?.readyForPayments === true;
 
   return (
     <main
@@ -105,7 +105,7 @@ export default function StripeOnboardingReturnPage() {
             </p>
 
             <p style={{ opacity: 0.8, marginTop: "12px" }}>
-              Your account is ready to receive marketplace payouts.
+              Your account is ready to accept customer payments through Stripe.
             </p>
           </>
         ) : (
@@ -115,7 +115,7 @@ export default function StripeOnboardingReturnPage() {
             </h1>
 
             <p style={{ fontSize: "18px", lineHeight: "1.6" }}>
-              Your Stripe account still has setup requirements to complete.
+              Your Stripe account is not yet verified as ready to accept payments.
             </p>
 
             <p style={{ opacity: 0.8, marginTop: "12px" }}>

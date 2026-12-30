@@ -1,12 +1,26 @@
 import { NextResponse } from "next/server";
 import { auth } from "@clerk/nextjs/server";
 import { neon } from "@neondatabase/serverless";
-import { getSellerById } from "../../../lib/sellers";
+import { createHash } from "node:crypto";
+
 
 export async function POST(request: Request) {
   try {
     const secretKey = process.env.STRIPE_SECRET_KEY;
     const databaseUrl = process.env.DATABASE_URL;
+    // Temporary migration safeguard: test onboarding only.
+    if (
+      process.env.ENABLE_STRIPE_ONBOARDING !== "true" ||
+      process.env.STRIPE_EXPECTED_MODE !== "test" ||
+      !secretKey ||
+      !secretKey.startsWith("sk_test_")
+    ) {
+      return NextResponse.json(
+        { ok: false, error: "Seller payment onboarding is temporarily unavailable." },
+        { status: 503 }
+      );
+    }
+
 
     if (!secretKey) {
       return NextResponse.json(
@@ -34,27 +48,18 @@ if (!clerkUserId) {
 
 const { sellerId } = await request.json();
 
-if (!sellerId) {
+if (typeof sellerId !== "string" || !sellerId.trim()) {
   return NextResponse.json(
     { ok: false, error: "sellerId is required" },
     { status: 400 }
   );
 }
 
-const sellerInfo = getSellerById(sellerId);
-
-    if (!sellerInfo) {
-      return NextResponse.json(
-        { ok: false, error: "Seller not found" },
-        { status: 404 }
-      );
-    }
-
-    const sql = neon(databaseUrl);
+const sql = neon(databaseUrl);
 
 
 const ownerRows = await sql`
-  SELECT s."id"
+  SELECT s."id", s."name", u."email"
   FROM "Seller" s
   INNER JOIN "User" u
     ON u."id" = s."userId"
@@ -69,6 +74,18 @@ if (ownerRows.length === 0) {
     { status: 403 }
   );
 }
+    const sellerInfo = ownerRows[0];
+
+    if (
+      typeof sellerInfo.email !== "string" ||
+      !sellerInfo.email.trim()
+    ) {
+      return NextResponse.json(
+        { ok: false, error: "A seller email is required." },
+        { status: 400 }
+      );
+    }
+
     const existing = await sql`
       SELECT "stripeAccountId"
       FROM "Seller"
@@ -77,12 +94,57 @@ if (ownerRows.length === 0) {
     `;
 
     if (existing.length > 0 && existing[0].stripeAccountId) {
+      const accountId = String(existing[0].stripeAccountId);
+      const url = new URL(
+        `https://api.stripe.com/v2/core/accounts/${encodeURIComponent(accountId)}`
+      );
+
+      url.searchParams.append("include[]", "defaults");
+      url.searchParams.append("include[]", "configuration.merchant");
+
+      const verification = await fetch(url.toString(), {
+        method: "GET",
+        cache: "no-store",
+        signal: AbortSignal.timeout(5000),
+        headers: {
+          Authorization: `Bearer ${secretKey}`,
+          "Stripe-Version": "2026-02-25.preview",
+        },
+      });
+
+      if (!verification.ok) {
+        return NextResponse.json(
+          { ok: false, error: "Existing Stripe account requires review." },
+          { status: 409 }
+        );
+      }
+
+      const current = await verification.json();
+
+      if (
+        current.id !== accountId ||
+        current.dashboard !== "full" ||
+        current.defaults?.responsibilities?.fees_collector !== "stripe" ||
+        current.defaults?.responsibilities?.losses_collector !== "stripe" ||
+        current.configuration?.merchant?.applied !== true
+      ) {
+        return NextResponse.json(
+          { ok: false, error: "Existing Stripe account requires migration review." },
+          { status: 409 }
+        );
+      }
+
       return NextResponse.json({
         ok: true,
-        accountId: existing[0].stripeAccountId,
+        accountId,
         existing: true,
       });
     }
+
+const idempotencyKey = "djjt-merchant-v1-" +
+      createHash("sha256")
+        .update(sellerId)
+        .digest("hex");
 
     const response = await fetch(
       "https://api.stripe.com/v2/core/accounts",
@@ -91,33 +153,32 @@ if (ownerRows.length === 0) {
         headers: {
           Authorization: `Bearer ${secretKey}`,
           "Content-Type": "application/json",
+          "Idempotency-Key": idempotencyKey,
           "Stripe-Version": "2026-02-25.preview",
         },
         body: JSON.stringify({
           display_name: sellerInfo.name,
-          contact_email: "testaccount@example.com",
+          contact_email: sellerInfo.email.trim(),
 
           defaults: {
             responsibilities: {
-              fees_collector: "application",
-              losses_collector: "application",
+              fees_collector: "stripe",
+              losses_collector: "stripe",
             },
           },
 
-          dashboard: "express",
+          dashboard: "full",
 
           identity: {
             country: "us",
-            entity_type: "individual",
+            
           },
 
           configuration: {
-            recipient: {
+            merchant: {
               capabilities: {
-                stripe_balance: {
-                  stripe_transfers: {
-                    requested: true,
-                  },
+                card_payments: {
+                  requested: true,
                 },
               },
             },
@@ -133,23 +194,44 @@ if (ownerRows.length === 0) {
         {
           ok: false,
           stripeStatus: response.status,
-          error: data,
+          error: "Stripe could not complete the onboarding request.",
         },
         { status: response.status }
       );
     }
 
-    await sql`
-      INSERT INTO "Seller"
-        ("id", "name", "stripeAccountId", "createdAt", "updatedAt")
-      VALUES
-        (${sellerId}, ${sellerInfo.name}, ${data.id}, NOW(), NOW())
-      ON CONFLICT ("id")
-      DO UPDATE SET
-        "name" = EXCLUDED."name",
-        "stripeAccountId" = EXCLUDED."stripeAccountId",
+    if (
+      typeof data.id !== "string" ||
+      !data.id.startsWith("acct_")
+    ) {
+      return NextResponse.json(
+        { ok: false, error: "Invalid Stripe account response." },
+        { status: 502 }
+      );
+    }
+
+    const saved = await sql`
+      UPDATE "Seller" AS s
+      SET
+        "stripeAccountId" = ${data.id},
         "updatedAt" = NOW()
+      FROM "User" AS u
+      WHERE s."id" = ${sellerId}
+        AND s."userId" = u."id"
+        AND u."clerkUserId" = ${clerkUserId}
+        AND (
+          s."stripeAccountId" IS NULL
+          OR s."stripeAccountId" = ${data.id}
+        )
+      RETURNING s."id"
     `;
+
+    if (saved.length !== 1) {
+      return NextResponse.json(
+        { ok: false, error: "Seller account requires reconciliation." },
+        { status: 409 }
+      );
+    }
 
     return NextResponse.json({
       ok: true,

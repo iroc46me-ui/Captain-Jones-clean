@@ -16,6 +16,19 @@ export async function POST(request: Request) {
 
     const secretKey = process.env.STRIPE_SECRET_KEY;
     const databaseUrl = process.env.DATABASE_URL;
+    // Temporary migration safeguard: test onboarding only.
+    if (
+      process.env.ENABLE_STRIPE_ONBOARDING !== "true" ||
+      process.env.STRIPE_EXPECTED_MODE !== "test" ||
+      !secretKey ||
+      !secretKey.startsWith("sk_test_")
+    ) {
+      return NextResponse.json(
+        { ok: false, error: "Seller payment onboarding is temporarily unavailable." },
+        { status: 503 }
+      );
+    }
+
 
     if (!secretKey || !databaseUrl) {
       return NextResponse.json(
@@ -80,6 +93,45 @@ export async function POST(request: Request) {
       );
     }
 
+    const verificationUrl = new URL(
+      `https://api.stripe.com/v2/core/accounts/${encodeURIComponent(ownedAccountId)}`
+    );
+
+    verificationUrl.searchParams.append("include[]", "defaults");
+    verificationUrl.searchParams.append("include[]", "configuration.merchant");
+
+    const verification = await fetch(verificationUrl.toString(), {
+      method: "GET",
+      cache: "no-store",
+      signal: AbortSignal.timeout(5000),
+      headers: {
+        Authorization: `Bearer ${secretKey}`,
+        "Stripe-Version": "2026-02-25.preview",
+      },
+    });
+
+    if (!verification.ok) {
+      return NextResponse.json(
+        { ok: false, error: "Stripe account verification unavailable." },
+        { status: 409 }
+      );
+    }
+
+    const current = await verification.json();
+
+    if (
+      current.id !== ownedAccountId ||
+      current.dashboard !== "full" ||
+      current.defaults?.responsibilities?.fees_collector !== "stripe" ||
+      current.defaults?.responsibilities?.losses_collector !== "stripe" ||
+      current.configuration?.merchant?.applied !== true
+    ) {
+      return NextResponse.json(
+        { ok: false, error: "Existing Stripe account requires migration review." },
+        { status: 409 }
+      );
+    }
+
     const response = await fetch(
       "https://api.stripe.com/v2/core/account_links",
       {
@@ -94,7 +146,7 @@ export async function POST(request: Request) {
           use_case: {
             type: "account_onboarding",
             account_onboarding: {
-              configurations: ["recipient"],
+              configurations: ["merchant"],
               refresh_url:
                 "https://www.daveyjonesjunkntreasure.com/stripe-onboarding/refresh",
               return_url:
@@ -116,7 +168,7 @@ export async function POST(request: Request) {
         {
           ok: false,
           stripeStatus: response.status,
-          error: data,
+          error: "Stripe could not complete the onboarding request.",
         },
         { status: response.status }
       );

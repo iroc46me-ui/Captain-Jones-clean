@@ -78,9 +78,156 @@ function SellerDestination({ orderId }: { orderId: string }) {
   </div>;
 }
 
+function SellerPaymentSetup({ sellerId }: { sellerId: string }) {
+  const [status, setStatus] = useState<
+    "loading" | "ready" | "pending" | "unavailable"
+  >("loading");
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState("");
+
+  useEffect(() => {
+    const controller = new AbortController();
+
+    async function checkStatus() {
+      try {
+        const response = await fetch("/api/seller-payment-status", {
+          cache: "no-store",
+          signal: controller.signal,
+        });
+
+        const data = await response.json();
+
+        if (controller.signal.aborted) return;
+
+        setStatus(
+          !response.ok || data.ok !== true
+            ? "unavailable"
+            : data.readyForPayments === true
+              ? "ready"
+              : "pending"
+        );
+      } catch {
+        if (!controller.signal.aborted) setStatus("unavailable");
+      }
+    }
+
+    checkStatus();
+    return () => controller.abort();
+  }, [sellerId]);
+
+  async function beginSetup() {
+    if (busy) return;
+
+    setBusy(true);
+    setMessage("");
+
+    try {
+      const accountResponse = await fetch("/api/create-connected-account", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ sellerId }),
+      });
+
+      const account = await accountResponse.json();
+
+      if (!accountResponse.ok || account.ok !== true) {
+        throw new Error(
+          typeof account.error === "string"
+            ? account.error
+            : "Stripe payment setup is unavailable."
+        );
+      }
+
+      const linkResponse = await fetch("/api/create-account-link", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({}),
+      });
+
+      const link = await linkResponse.json();
+
+      if (!linkResponse.ok || link.ok !== true || typeof link.url !== "string") {
+        throw new Error("Unable to continue to Stripe. Please try again.");
+      }
+
+      const destination = new URL(link.url);
+
+      if (
+        destination.protocol !== "https:" ||
+        destination.hostname !== "connect.stripe.com"
+      ) {
+        throw new Error("Invalid Stripe onboarding destination.");
+      }
+
+      window.location.assign(destination.href);
+    } catch (error) {
+      setMessage(
+        error instanceof Error
+          ? error.message
+          : "Stripe payment setup is unavailable."
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const setupEnabled =
+    process.env.NEXT_PUBLIC_ENABLE_STRIPE_ONBOARDING === "true";
+
+  return (
+    <div className="mt-4 min-w-0 max-w-lg rounded-xl border border-cyan-300/20 p-4">
+      <h2 className="font-semibold text-cyan-200">Stripe Payment Setup</h2>
+
+      {status === "loading" ? (
+        <p className="mt-2 text-sm text-stone-300">
+          Checking payment status...
+        </p>
+      ) : status === "ready" ? (
+        <p className="mt-2 text-sm font-semibold text-emerald-300">
+          Stripe Verified - Ready to Accept Payments
+        </p>
+      ) : (
+        <>
+          <p className="mt-2 text-sm text-stone-300">
+            Connect your Stripe account to accept customer payments.
+          </p>
+
+          {status === "unavailable" && (
+            <p className="mt-2 text-sm text-amber-200">
+              Payment verification temporarily unavailable.
+            </p>
+          )}
+
+          {setupEnabled ? (
+            <button
+              type="button"
+              disabled={busy || status === "unavailable"}
+              onClick={beginSetup}
+              className="mt-3 max-w-full rounded-full bg-cyan-300 px-5 py-3 text-sm font-bold text-slate-950 disabled:opacity-50"
+            >
+              {busy ? "Connecting..." : "Set Up Stripe Payments"}
+            </button>
+          ) : (
+            <p className="mt-3 text-sm text-amber-200">
+              Seller payment setup is not yet open.
+            </p>
+          )}
+        </>
+      )}
+
+      {message && (
+        <p role="alert" className="mt-3 break-words text-sm text-rose-300">
+          {message}
+        </p>
+      )}
+    </div>
+  );
+}
+
 export default function SellerChestPage() {
     const [listings, setListings] = useState<DatabaseListing[]>([]);
     const [sellerName, setSellerName] = useState("Loading seller...");
+    const [sellerId, setSellerId] = useState<string | null>(null);
     const [sellerFee, setSellerFee] = useState<{ feePercent: number; foundingCrewJoinedAt: string | null; foundingFeeStartsAt: string | null; foundingFeeEndsAt: string | null } | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
@@ -125,6 +272,11 @@ if (!accountResponse.ok || !accountData.success) {
 
 setSellerName(accountData.seller?.name || "No seller profile");
 setSellerFee(accountData.seller ?? null);
+setSellerId(
+  typeof accountData.seller?.id === "string"
+    ? accountData.seller.id
+    : null
+);
           } catch (error) {
         setLoadError(
           error instanceof Error
@@ -410,6 +562,7 @@ async function markOrderShipped(orderId: string) {
                 {sellerFee.foundingCrewJoinedAt && sellerFee.foundingFeeStartsAt && sellerFee.feePercent === FOUNDING_HARBOR_FEE_PERCENT && <p>Your 8% commission is protected for the lifetime of DJJT.</p>}
               </div>
             )}
+            {sellerId && <SellerPaymentSetup sellerId={sellerId} />}
 
           </div>
 
