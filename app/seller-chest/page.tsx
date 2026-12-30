@@ -444,7 +444,7 @@ const shippingOrders = useMemo(
       (order) =>
         order.paymentStatus === "PAID" &&
         order.shippingStatus === "AWAITING_SHIPMENT" && order.destinationAvailable === true &&
-        order.sellerTransferStatus === "PENDING" && !order.buyerReportedProblemAt && !order.paymentReviewRequired
+        ["PENDING", "DIRECT_STRIPE"].includes(order.sellerTransferStatus ?? "") && !order.buyerReportedProblemAt && !order.paymentReviewRequired
     ),
   [orders]
 );
@@ -452,7 +452,7 @@ const shippingOrders = useMemo(
   const reviewOrders = orders.filter((order) => Boolean(order.buyerReportedProblemAt));
   const shipmentReviewOrders = orders.filter(order => order.paymentStatus === "PAID" &&
     (order.shippingStatus === "DESTINATION_REVIEW" || (order.shippingStatus === "AWAITING_SHIPMENT" &&
-      (!order.destinationAvailable || order.sellerTransferStatus !== "PENDING" || !!order.buyerReportedProblemAt || !!order.paymentReviewRequired))));
+      (!order.destinationAvailable || !["PENDING", "DIRECT_STRIPE"].includes(order.sellerTransferStatus ?? "") || !!order.buyerReportedProblemAt || !!order.paymentReviewRequired))));
   const deliveryOrders = orders.filter(order => ["SHIPPED", "DELIVERED"].includes(order.shippingStatus));
 
   const sellerStats = [
@@ -883,7 +883,7 @@ async function markOrderShipped(orderId: string) {
             <p className="font-semibold text-amber-100">{order.listingTitle}</p>
             <p className="mt-1 text-sm text-stone-300">{order.shippingCarrier} — {order.trackingNumber}</p>
             <p className="mt-2 text-sm">{order.deliveryVerifiedAt && order.inspectionEndsAt
-              ? "Delivery verified. Inspection ends: " + new Date(order.inspectionEndsAt).toLocaleString()
+              ? (order.sellerTransferStatus === "DIRECT_STRIPE" ? "Delivery verified." : "Delivery verified. Inspection ends: " + new Date(order.inspectionEndsAt).toLocaleString())
               : "Awaiting Harbor delivery verification."}</p>
             {order.paymentReviewRequired && <p className="mt-1 text-sm text-amber-200">Payment under review — contact Harbor before shipping or settlement.</p>}
             {order.buyerReportedProblemAt && <p className="mt-1 text-sm text-amber-200">Problem reported — under review.</p>}

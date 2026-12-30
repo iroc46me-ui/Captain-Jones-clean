@@ -93,7 +93,7 @@ test("manual review requires complete evidence and one atomic, administrator-onl
       const q = state.queries[0].sql;
       assert.match(q, /"paymentStatus" = 'PAID'/);
       assert.match(q, /"shippingStatus" = 'SHIPPED'/);
-      assert.match(q, /"sellerTransferStatus" IN \('PENDING', 'ON_HOLD'\)/);
+      assert.match(q, /"sellerTransferStatus" IN \('PENDING', 'ON_HOLD', 'DIRECT_STRIPE'\)/);
       assert.match(q, /"stripeTransferId" IS NULL/);
       assert.match(q, /"inspectionEndsAt" IS NULL/);
       assert.match(q, /LIMIT 100/);
@@ -129,7 +129,7 @@ test("manual review requires complete evidence and one atomic, administrator-onl
       const { sql, values } = state.queries[0];
       assert.match(sql, /UPDATE "Order"/);
       assert.match(sql, /"shippingStatus" = 'DELIVERED'/);
-      assert.match(sql, /"inspectionEndsAt" = .*statement_timestamp\(\).*make_interval\(hours => \?::int\)/);
+      assert.match(sql, /"inspectionEndsAt" = CASE\s+WHEN "stripeCheckoutAccountId" IS NOT NULL\s+THEN \(statement_timestamp\(\) AT TIME ZONE 'UTC'\)\s+ELSE \(statement_timestamp\(\) AT TIME ZONE 'UTC'\) \+ make_interval\(hours => \?::int\)\s+END/);
       assert.match(sql, /"shippingCarrier" = \?/);
       assert.match(sql, /"trackingNumber" = \?/);
       assert.match(sql, /"shippingDestinationSource" = \?/);
@@ -140,7 +140,7 @@ test("manual review requires complete evidence and one atomic, administrator-onl
       assert.match(sql, /"inspectionEndsAt" IS NULL/);
       assert.match(sql, /"stripeTransferId" IS NULL AND "sellerTransferredAt" IS NULL/);
       assert.match(sql, /"paymentStatus" = 'PAID' AND "shippingStatus" = 'SHIPPED'/);
-      assert.match(sql, /"sellerTransferStatus" IN \('PENDING', 'ON_HOLD'\)/);
+      assert.match(sql, /"sellerTransferStatus" IN \('PENDING', 'ON_HOLD', 'DIRECT_STRIPE'\)/);
       const assignments = sql.split("WHERE")[0];
       assert.doesNotMatch(assignments, /"sellerTransferStatus"\s*=|"buyerReportedProblemAt"\s*=|"stripeTransferId"\s*=|"sellerTransferredAt"\s*=/);
       for (const value of [72, "admin-2", proof.carrierEvidence, proof.destinationEvidence, proof.trackingNumber, proof.orderId]) assert.ok(values.includes(value));

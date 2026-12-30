@@ -64,6 +64,7 @@ model Listing {
   reservationId   String?   @unique
     guestCheckoutTokenHash String?
   stripeCheckoutSessionId String?
+  stripeCheckoutAccountId String?
   reservedShippingQuoteId String? @unique
   reservedShippingQuote ShippingQuote? @relation("ReservedShippingQuote", fields: [reservedShippingQuoteId], references: [id], onDelete: Restrict, onUpdate: Cascade)
 
@@ -100,6 +101,7 @@ buyerUser   User? @relation(fields: [buyerUserId], references: [id])
   guestOrderTokenHash String?
 
   stripeCheckoutSessionId String  @unique
+  stripeCheckoutAccountId String?
   stripePaymentIntentId   String? @unique
 
   shippingQuoteId String? @unique

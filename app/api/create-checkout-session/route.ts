@@ -19,6 +19,7 @@ export async function POST(request: Request) {
   } | null = null;
   let stripeSessionCreationAttempted = false;
   let createdStripeSessionId: string | null = null;
+  let createdStripeAccountId: string | null = null;
 
 
   try {
@@ -169,7 +170,7 @@ export async function POST(request: Request) {
           NOW() + (${RESERVATION_MINUTES} * INTERVAL '1 minute'),
         "reservationId" = ${reservationId},
         "reservedShippingQuoteId" = ${quoteId},
-        "stripeCheckoutSessionId" = NULL,
+        "stripeCheckoutSessionId" = NULL, "stripeCheckoutAccountId" = NULL,
         "updatedAt" = NOW()
       WHERE
         "slug" = ${slug}
@@ -208,7 +209,7 @@ export async function POST(request: Request) {
           "status",
           "reservedUntil",
           "reservationId",
-          "stripeCheckoutSessionId", "shipping", "category"
+          "stripeCheckoutSessionId", "stripeCheckoutAccountId", "shipping", "category"
         FROM "Listing"
         WHERE "slug" = ${slug}
         LIMIT 1
@@ -263,19 +264,19 @@ export async function POST(request: Request) {
         try {
           let oldSession =
             await stripe.checkout.sessions.retrieve(
-              existingStripeSessionId
+              existingStripeSessionId, {}, existingReservation.stripeCheckoutAccountId ? { stripeAccount: String(existingReservation.stripeCheckoutAccountId) } : {}
             );
 
           if (oldSession.status === "open") {
             try {
               oldSession =
                 await stripe.checkout.sessions.expire(
-                  existingStripeSessionId
+                  existingStripeSessionId, {}, existingReservation.stripeCheckoutAccountId ? { stripeAccount: String(existingReservation.stripeCheckoutAccountId) } : {}
                 );
             } catch {
               oldSession =
                 await stripe.checkout.sessions.retrieve(
-                  existingStripeSessionId
+                  existingStripeSessionId, {}, existingReservation.stripeCheckoutAccountId ? { stripeAccount: String(existingReservation.stripeCheckoutAccountId) } : {}
                 );
             }
           }
@@ -292,7 +293,7 @@ export async function POST(request: Request) {
                 "reservedUntil" = NULL,
                 "reservationId" = NULL,
                 "reservedShippingQuoteId" = NULL,
-                "stripeCheckoutSessionId" = NULL,
+                "stripeCheckoutSessionId" = NULL, "stripeCheckoutAccountId" = NULL,
                 "updatedAt" = NOW()
               WHERE
                 "id" = ${String(existingReservation.id)}
@@ -456,12 +457,13 @@ if (!origin || !/^https?:\/\/[^/]+$/i.test(origin)) {
       ...(quoteId ? { shippingQuoteId: quoteId, itemAmountCents: String(priceInCents), shippingAmountCents: String(shippingCents) } : {}),
     };
 
+        createdStripeAccountId = sellerStripeAccountId;
         stripeSessionCreationAttempted = true;
 
     const session =
       await stripe.checkout.sessions.create({
         mode: "payment",
-        ...(quoteId ? { payment_method_types: ["card"] as ("card")[] } : {}),
+        payment_method_types: ["card"],
         client_reference_id: reservationId,
         customer_creation: "always",
 billing_address_collection: "required",
@@ -491,7 +493,7 @@ billing_address_collection: "required",
         ],
 
         payment_intent_data: {
-          transfer_group: transferGroup,
+          application_fee_amount: harborFeeInCents,
 
           metadata,
         },
@@ -509,17 +511,22 @@ billing_address_collection: "required",
         expires_at:
           Math.floor(Date.now() / 1000) +
           30 * 60,
+      }, {
+        stripeAccount: sellerStripeAccountId,
+        idempotencyKey: `djjt-checkout-${reservationId}`,
       });
       createdStripeSessionId = session.id;
 
     // Save the session before giving the customer a payable URL.
     const linked = await sql`
-      UPDATE "Listing" SET "stripeCheckoutSessionId" = ${session.id}
+      UPDATE "Listing" SET "stripeCheckoutSessionId" = ${session.id}, "stripeCheckoutAccountId" = ${sellerStripeAccountId}
       WHERE "id" = ${listingId} AND "reservationId" = ${reservationId}
       RETURNING "id"
     `;
     if (linked.length !== 1) {
-      await stripe.checkout.sessions.expire(session.id);
+      await stripe.checkout.sessions.expire(session.id, {}, {
+        stripeAccount: sellerStripeAccountId,
+      });
       throw new Error("Reservation changed while preparing checkout.");
     }
 
@@ -542,22 +549,22 @@ billing_address_collection: "required",
     } catch (error) {
     let safeToRelease = !stripeSessionCreationAttempted;
 
-    if (stripeSessionCreationAttempted && createdStripeSessionId) {
+    if (stripeSessionCreationAttempted && createdStripeSessionId && createdStripeAccountId) {
       try {
         const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!);
 
         let session = await stripe.checkout.sessions.retrieve(
-          createdStripeSessionId
+          createdStripeSessionId, {}, { stripeAccount: createdStripeAccountId }
         );
 
         if (session.status === "open") {
           try {
             session = await stripe.checkout.sessions.expire(
-              createdStripeSessionId
+              createdStripeSessionId, {}, { stripeAccount: createdStripeAccountId }
             );
           } catch {
             session = await stripe.checkout.sessions.retrieve(
-              createdStripeSessionId
+              createdStripeSessionId, {}, { stripeAccount: createdStripeAccountId }
             );
           }
         }
@@ -584,7 +591,7 @@ billing_address_collection: "required",
             "reservedUntil" = NULL,
             "reservationId" = NULL,
                 "reservedShippingQuoteId" = NULL,
-            "stripeCheckoutSessionId" = NULL,
+            "stripeCheckoutSessionId" = NULL, "stripeCheckoutAccountId" = NULL,
             "updatedAt" = NOW()
           WHERE
             "id" = ${reservationContext.listingId}

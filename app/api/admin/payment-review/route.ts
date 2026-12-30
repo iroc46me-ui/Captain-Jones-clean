@@ -10,7 +10,7 @@ import { testReviewActionsEnabled, cleanOriginalPayment, readOriginalPayment, re
 const reply = (body: object, status = 200) => NextResponse.json(body, {status, headers: {"Cache-Control":"private, no-store"}});
 type Sql = ReturnType<typeof neon<false, false>>;
 const utc = "(statement_timestamp() AT TIME ZONE 'UTC')";
-const testOrder = `LEFT(o."stripeCheckoutSessionId",8) = 'cs_test_' AND o."stripePaymentIntentId" IS NOT NULL`;
+const testOrder = `o."stripeCheckoutAccountId" IS NULL AND LEFT(o."stripeCheckoutSessionId",8) = 'cs_test_' AND o."stripePaymentIntentId" IS NOT NULL`;
 const noRisk = `NOT EXISTS (SELECT 1 FROM "PaymentRiskEvent" r WHERE r."stripePaymentIntentId" = o."stripePaymentIntentId")
   AND NOT EXISTS (SELECT 1 FROM "OrderPaymentReview" q WHERE q."orderId" = o."id" AND q."action" = 'DISPUTE_OBSERVED')`;
 const noTransfer = `o."stripeTransferId" IS NULL AND o."sellerTransferredAt" IS NULL

@@ -91,7 +91,21 @@ test("DJJT-36 isolated test refunds, disputes and hold controls",async t=>{
     });
     await t.test("risk event signature, mode and platform scope are mandatory",async()=>{
       reset();assert.equal((await hook("bad")).status,400);assert.equal(state.queries.length,0);
-      for(const change of [{livemode:true},{account:"acct_other"}]){reset();Object.assign(state.event,change);assert.equal((await hook()).status,503);assert.equal(state.queries.length,0);}
+      reset();
+      state.event = {...state.event, livemode:true};
+      assert.equal((await hook()).status,400);
+      assert.equal(state.queries.length,0);
+
+      reset();
+      state.event = {...state.event, account:"acct_other", livemode:true};
+      assert.equal((await hook()).status,400);
+      assert.equal(state.queries.length,0);
+
+      reset();
+      await assert.rejects(
+        parseRiskEvent(state.stripe,{...state.event,account:"acct_other"})
+      );
+      assert.equal(state.queries.length,0);
       reset([]);state.charge.livemode=true;assert.notEqual((await hook()).status,200);assert.equal(state.queries.length,0);
     });
     await t.test("risk events are append-only, duplicate-safe and can precede order creation",async()=>{
@@ -112,7 +126,7 @@ test("DJJT-36 isolated test refunds, disputes and hold controls",async t=>{
         for(const name of ["PaymentRiskEvent","OrderRefundAttempt","DISPUTE_OBSERVED"])assert.ok(s.includes(name),file+name);
       }
       const s=readFileSync(new URL("../app/api/stripe-webhook/route.ts",import.meta.url),"utf8");
-      assert.match(s,/CASE WHEN EXISTS \(SELECT 1 FROM "PaymentRiskEvent"/);
+      assert.match(s,/CASE WHEN \$\{event\.account \?\? null\}::text IS NULL AND EXISTS \(SELECT 1 FROM "PaymentRiskEvent"/);
     });
     await t.test("ineligible orders, stale amount, prior transfer/risk or insufficient balance fail closed",async()=>{
       reset([[]]);assert.equal((await post()).status,409);assert.equal(state.reads,0);

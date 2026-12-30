@@ -86,7 +86,7 @@ export async function GET(request: Request) {
         FROM "Order"
         WHERE "id" = ${destinationFor} AND "sellerId" = ${sellerResult.sellerId}
           AND "paymentStatus" = 'PAID' AND "shippingStatus" = 'AWAITING_SHIPMENT'
-          AND "sellerTransferStatus" = 'PENDING' AND "buyerReportedProblemAt" IS NULL
+          AND "sellerTransferStatus" IN ('PENDING', 'DIRECT_STRIPE') AND "buyerReportedProblemAt" IS NULL
           AND NOT EXISTS (SELECT 1 FROM "PaymentRiskEvent" r WHERE r."stripePaymentIntentId" = "Order"."stripePaymentIntentId")
           AND NOT EXISTS (SELECT 1 FROM "OrderRefundAttempt" rf WHERE rf."orderId" = "Order"."id")
           AND NOT EXISTS (SELECT 1 FROM "OrderPaymentReview" q WHERE q."orderId" = "Order"."id" AND q."action" = 'DISPUTE_OBSERVED')
@@ -129,8 +129,11 @@ o."inspectionEndsAt",
           )
           AND LEFT(o."stripeCheckoutSessionId", 8) = 'cs_live_'
           AND o."deliveryVerifiedAt" IS NOT NULL
-          AND o."inspectionEndsAt" =
-              o."deliveryVerifiedAt" + interval '72 hours'
+          AND o."inspectionEndsAt" = CASE
+                WHEN o."stripeCheckoutAccountId" IS NOT NULL
+                THEN o."deliveryVerifiedAt"
+                ELSE o."deliveryVerifiedAt" + interval '72 hours'
+              END
           AND o."inspectionEndsAt" <=
               (statement_timestamp() AT TIME ZONE 'UTC')
           AND o."inspectionEndsAt" + interval '30 days' >
@@ -302,7 +305,7 @@ export async function PATCH(request: Request) {
         AND "sellerId" = ${sellerResult.sellerId}
         AND "shippingStatus" = 'AWAITING_SHIPMENT'
         AND "paymentStatus" = 'PAID'
-        AND "sellerTransferStatus" = 'PENDING' AND "buyerReportedProblemAt" IS NULL
+        AND "sellerTransferStatus" IN ('PENDING', 'DIRECT_STRIPE') AND "buyerReportedProblemAt" IS NULL
           AND NOT EXISTS (SELECT 1 FROM "PaymentRiskEvent" r WHERE r."stripePaymentIntentId" = "Order"."stripePaymentIntentId")
           AND NOT EXISTS (SELECT 1 FROM "OrderRefundAttempt" rf WHERE rf."orderId" = "Order"."id")
           AND NOT EXISTS (SELECT 1 FROM "OrderPaymentReview" q WHERE q."orderId" = "Order"."id" AND q."action" = 'DISPUTE_OBSERVED')

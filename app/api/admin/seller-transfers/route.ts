@@ -12,7 +12,7 @@ const reply = (body: object, status = 200) =>
 const utc = "(statement_timestamp() AT TIME ZONE 'UTC')";
 // Static SQL only: all request values are parameters. Use the same eligibility
 // predicates for the queue, claim and dispatch, not the browser's judgment.
-const safeOrder = `o."paymentStatus" = 'PAID' AND o."shippingStatus" = 'DELIVERED'
+const safeOrder = `o."stripeCheckoutAccountId" IS NULL AND o."paymentStatus" = 'PAID' AND o."shippingStatus" = 'DELIVERED'
   AND LEFT(o."stripeCheckoutSessionId", 8) = 'cs_test_'
   AND o."stripePaymentIntentId" IS NOT NULL
   AND o."stripeTransferId" IS NULL AND o."sellerTransferredAt" IS NULL
@@ -39,7 +39,7 @@ const safeOrder = `o."paymentStatus" = 'PAID' AND o."shippingStatus" = 'DELIVERE
     AND o."itemAmountCents" + o."shippingAmountCents" = o."amountCents"))
   AND s."stripeAccountId" IS NOT NULL`;
 const eligible = `(${safeOrder}) AND o."sellerTransferStatus" = 'PENDING' AND a."orderId" IS NULL`;
-const reconcileReady = `(o."sellerTransferStatus" = 'TRANSFER_REVIEW' OR
+const reconcileReady = `o."stripeCheckoutAccountId" IS NULL AND (o."sellerTransferStatus" = 'TRANSFER_REVIEW' OR
   (o."sellerTransferStatus" = 'RELEASING' AND GREATEST(a."createdAt", a."dispatchStartedAt") <= ${utc} - interval '15 minutes'))
   AND a."orderId" IS NOT NULL AND o."stripeTransferId" IS NULL AND o."sellerTransferredAt" IS NULL`;
 const joins = `FROM "Order" o JOIN "Seller" s ON s."id" = o."sellerId"

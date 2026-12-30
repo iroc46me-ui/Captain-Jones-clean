@@ -32,7 +32,7 @@ export function canReportOrderProblem(order: {
   sellerTransferredAt: unknown;
 }): boolean {
   return order.paymentStatus === "PAID" &&
-    (order.sellerTransferStatus === "PENDING" || order.sellerTransferStatus === "ON_HOLD") &&
+    (order.sellerTransferStatus === "DIRECT_STRIPE" || order.sellerTransferStatus === "PENDING" || order.sellerTransferStatus === "ON_HOLD") &&
     order.stripeTransferId === null &&
     order.sellerTransferredAt === null;
 }

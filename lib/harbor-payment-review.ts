@@ -32,8 +32,8 @@ function check(ok: unknown, code: string): asserts ok {
 function cents(n: unknown): n is number {
   return typeof n === "number" && Number.isSafeInteger(n) && n >= 0 && n <= 2147483647;
 }
-export async function parseRiskEvent(stripe: Stripe, event: Stripe.Event) {
-  check(riskTypes.has(event.type) && event.livemode === false && !event.account &&
+export async function parseRiskEvent(stripe: Stripe, event: Stripe.Event, connected = false) {
+  check(riskTypes.has(event.type) && (connected ? idPattern("acct_", event.account) : event.livemode === false && !event.account) &&
     idPattern("evt_", event.id) && Number.isSafeInteger(event.created) && event.created > 0, "INVALID_RISK_EVENT");
   const object = event.data.object as Stripe.Charge | Stripe.Refund | Stripe.Dispute;
   check(object && typeof object === "object", "INVALID_RISK_OBJECT");
@@ -44,11 +44,13 @@ export async function parseRiskEvent(stripe: Stripe, event: Stripe.Event) {
   check(idPattern("ch_", chargeId), "INVALID_RISK_CHARGE");
   check(idPattern(chargeEvent ? "ch_" : disputeEvent ? "dp_" : "re_", object.id), "INVALID_RISK_OBJECT_ID");
   // The signed event is enough to flag risk; never clear risk based on an event's status.
-  // Resolve the platform charge to identify the exact payment even if a refund omits the PI.
-  const charge = await stripe.charges.retrieve(chargeId);
+  // Resolve the originating account charge to identify the exact payment.
+  const charge = connected && event.account
+    ? await stripe.charges.retrieve(chargeId, {}, { stripeAccount: event.account })
+    : await stripe.charges.retrieve(chargeId);
   const paymentIntentId = idOf(charge.payment_intent);
   const eventIntent = idOf(object.payment_intent);
-  check(charge.id === chargeId && charge.livemode === false && idPattern("pi_", paymentIntentId) &&
+  check(charge.id === chargeId && charge.livemode === event.livemode && idPattern("pi_", paymentIntentId) &&
     (!eventIntent || eventIntent === paymentIntentId), "RISK_PAYMENT_MISMATCH");
   const amount = chargeEvent ? (object as Stripe.Charge).amount_refunded : object.amount;
   const status = chargeEvent ? "refund_recorded" : object.status;

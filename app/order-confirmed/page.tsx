@@ -225,15 +225,15 @@ function OrderConfirmedContent() {
               <p className="mt-4 text-sm text-amber-200">Shipping destination needs Harbor review. Contact Harbor through this order before shipment.</p>
             ) : null}
 
-            {order.deliveryVerifiedAt && order.deliveredAt && order.inspectionEndsAt ? (
+            {order.deliveryVerifiedAt && order.deliveredAt ? (
               <div className="mt-6 rounded-xl border border-cyan-300/25 p-4 text-left text-sm">
                 <p className="font-semibold text-cyan-200">Carrier delivery verified</p>
                 <p className="mt-2">Delivered: {new Date(order.deliveredAt).toLocaleString()}</p>
-                <p className="mt-1">Inspection period ends: {new Date(order.inspectionEndsAt).toLocaleString()}</p>
-                <p className="mt-2 text-stone-400">Report any problem during inspection. Delivery verification does not guarantee condition or imply a refund.</p>
+
+                <p className="mt-2 text-stone-400">Contact the seller promptly if there is a problem with your purchase. Delivery verification does not guarantee item condition or imply a refund.</p>
               </div>
             ) : order.shippingStatus === "SHIPPED" || order.shippingStatus === "DELIVERED" ? (
-              <p className="mt-4 text-sm text-stone-300">Awaiting Harbor delivery verification. Inspection has not started.</p>
+              <p className="mt-4 text-sm text-stone-300">Awaiting Harbor delivery verification.</p>
             ) : order.shippingStatus === "AWAITING_SHIPMENT" && order.shippingDestination ? (
               <p className="mt-4 text-sm text-stone-300">Awaiting shipment.</p>
             ) : null}

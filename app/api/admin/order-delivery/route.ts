@@ -36,7 +36,7 @@ export async function GET(request: Request) {
           AND o."deliveryVerifiedAt" IS NOT NULL)
         OR (
           o."paymentStatus" = 'PAID' AND o."shippingStatus" = 'SHIPPED'
-          AND o."sellerTransferStatus" IN ('PENDING', 'ON_HOLD')
+          AND o."sellerTransferStatus" IN ('PENDING', 'ON_HOLD', 'DIRECT_STRIPE')
           AND o."stripeTransferId" IS NULL AND o."sellerTransferredAt" IS NULL
           AND o."shippingDestinationSource" = ${DESTINATION_SOURCE}
           AND o."shippingTerms" IN (${INCLUDED_SHIPPING}, ${QUOTED_SHIPPING})
@@ -90,14 +90,18 @@ export async function POST(request: Request) {
       SET "shippingStatus" = 'DELIVERED',
           "deliveredAt" = (${review.deliveredAt}::timestamptz AT TIME ZONE 'UTC'),
           "deliveryVerifiedAt" = (statement_timestamp() AT TIME ZONE 'UTC'),
-          "inspectionEndsAt" = (statement_timestamp() AT TIME ZONE 'UTC') + make_interval(hours => ${INSPECTION_HOURS}::int),
+          "inspectionEndsAt" = CASE
+            WHEN "stripeCheckoutAccountId" IS NOT NULL
+            THEN (statement_timestamp() AT TIME ZONE 'UTC')
+            ELSE (statement_timestamp() AT TIME ZONE 'UTC') + make_interval(hours => ${INSPECTION_HOURS}::int)
+          END,
           "deliveryVerifiedByClerkId" = ${userId},
           "deliveryCarrierEvidence" = ${review.carrierEvidence},
           "deliveryDestinationEvidence" = ${review.destinationEvidence},
           "updatedAt" = (statement_timestamp() AT TIME ZONE 'UTC')
       WHERE "id" = ${review.orderId}
         AND "paymentStatus" = 'PAID' AND "shippingStatus" = 'SHIPPED'
-        AND "sellerTransferStatus" IN ('PENDING', 'ON_HOLD')
+        AND "sellerTransferStatus" IN ('PENDING', 'ON_HOLD', 'DIRECT_STRIPE')
         AND "stripeTransferId" IS NULL AND "sellerTransferredAt" IS NULL
         AND "shippingDestinationSource" = ${DESTINATION_SOURCE}
         AND "shippingTerms" IN (${INCLUDED_SHIPPING}, ${QUOTED_SHIPPING})

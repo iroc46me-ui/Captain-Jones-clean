@@ -259,7 +259,7 @@ test("guest receipt access and problem recording use the existing checkout and O
           shippingTerms: "Buyer Pays Shipping", shippingQuoteId: quoteId, itemAmountCents: "5000",
           shippingAmountCents: "1250", feePercent: "10", harborFeeInCents: "625", sellerAmountInCents: "5625" } };
       for (const zip of ["85001", "85002"]) {
-        reset({ event: { type: "checkout.session.completed", data: { object: base } },
+        reset({ event: { livemode: false, type: "checkout.session.completed", data: { object: base } },
           results: [[], [reserved], [{ shippingCents: 1250, destinationZip: zip }], [{ id: "order-1" }]] });
         assert.equal((await webhook(webhookRequest())).status, 200);
         const final = state.queries.at(-1);
@@ -269,11 +269,11 @@ test("guest receipt access and problem recording use the existing checkout and O
         assert.ok(final.values.includes(zip === "85001" ? "PENDING" : "ON_HOLD"));
         assert.equal(final.values.includes(JSON.stringify(destination)), zip === "85001");
       }
-      reset({ event: { type: "checkout.session.completed", data: { object: { ...base, amount_total: 5000 } } },
+      reset({ event: { livemode: false, type: "checkout.session.completed", data: { object: { ...base, amount_total: 5000 } } },
         results: [[], [reserved], [{ shippingCents: 1250, destinationZip: "85001" }]] });
       assert.equal((await webhook(webhookRequest())).status, 409);
       assert.equal(state.queries.length, 3);
-      reset({ event: { type: "checkout.session.completed", data: { object: { ...base, metadata: { ...base.metadata, shippingQuoteId: null } } } },
+      reset({ event: { livemode: false, type: "checkout.session.completed", data: { object: { ...base, metadata: { ...base.metadata, shippingQuoteId: null } } } },
         results: [[], [reserved]] });
       assert.equal((await webhook(webhookRequest())).status, 409);
       assert.equal(state.queries.length, 2);
@@ -306,8 +306,8 @@ test("guest receipt access and problem recording use the existing checkout and O
       const session = { id: sessionId, payment_status: "paid", client_reference_id: "reservation-1", amount_total: 5000,
         payment_intent: "pi_test_example", customer_details: { email: "example@example.invalid" },
         metadata: { listingId: listing.id, listingSlug: listing.slug, sellerId: listing.sellerId,
-          reservationId: "reservation-1", checkoutType: "guest", harborFeeInCents: "250", sellerAmountInCents: "4750" } };
-      reset({ event: { type: "checkout.session.completed", data: { object: session } },
+          reservationId: "reservation-1", checkoutType: "guest", harborFeeInCents: "500", sellerAmountInCents: "4500", feePercent: "10" } };
+      reset({ event: { livemode: false, type: "checkout.session.completed", data: { object: session } },
         results: [[], [{ ...listing, reservedByUserId: null, reservationId: "reservation-1", guestCheckoutTokenHash: hash }], [{ id: "order-1" }]] });
       const response = await webhook(webhookRequest());
       assert.equal(response.status, 200);
@@ -317,7 +317,7 @@ test("guest receipt access and problem recording use the existing checkout and O
       assert.match(final.sql, /INSERT INTO "Order"[\s\S]*"guestOrderTokenHash"/);
       assert.equal(final.values.filter(v => v === hash).length, 2);
       assert.ok(!final.values.includes(token));
-      reset({ event: { type: "checkout.session.completed", data: { object: session } }, results: [[{ id: "order-1" }]] });
+      reset({ event: { livemode: false, type: "checkout.session.completed", data: { object: session } }, results: [[{ id: "order-1" }]] });
       assert.equal((await webhook(webhookRequest())).status, 200);
       assert.equal(state.queries.length, 1); // idempotent retry
     });
@@ -325,10 +325,10 @@ test("guest receipt access and problem recording use the existing checkout and O
       const base = { id: sessionId, payment_status: "paid", client_reference_id: "reservation-1", amount_total: 5000,
         payment_intent: "pi_test_example", customer_details: { email: "example@example.invalid", address: { line1: "Billing is not shipping" } },
         metadata: { listingId: listing.id, listingSlug: listing.slug, sellerId: listing.sellerId, shippingTerms: "Free Shipping",
-          reservationId: "reservation-1", checkoutType: "guest", harborFeeInCents: "250", sellerAmountInCents: "4750" } };
+          reservationId: "reservation-1", checkoutType: "guest", harborFeeInCents: "500", sellerAmountInCents: "4500", feePercent: "10" } };
       const reservation = { ...listing, reservedByUserId: null, reservationId: "reservation-1", guestCheckoutTokenHash: hash };
       for (const [session, trusted] of [[{ ...base, ...destinationSession }, true], [base, false], [{ ...base, ...destinationSession, metadata: { ...base.metadata, shippingTerms: undefined } }, false]]) {
-        reset({ event: { type: "checkout.session.completed", data: { object: session } }, results: [[], [reservation], [{ id: "order-1" }]] });
+        reset({ event: { livemode: false, type: "checkout.session.completed", data: { object: session } }, results: [[], [reservation], [{ id: "order-1" }]] });
         assert.equal((await webhook(webhookRequest())).status, 200);
         const final = state.queries[2];
         assert.match(final.sql, /INSERT INTO "Order"[\s\S]*"shippingDestination", "shippingDestinationSource"/);
@@ -358,7 +358,7 @@ test("guest receipt access and problem recording use the existing checkout and O
       const { sql, values } = state.queries[1];
       assert.match(sql, /"id" = \? AND "sellerId" = \?/);
       assert.match(sql, /"paymentStatus" = 'PAID' AND "shippingStatus" = 'AWAITING_SHIPMENT'/);
-      assert.match(sql, /"sellerTransferStatus" = 'PENDING' AND "buyerReportedProblemAt" IS NULL/);
+      assert.match(sql, /"sellerTransferStatus" IN \('PENDING',\s*'DIRECT_STRIPE'\) AND "buyerReportedProblemAt" IS NULL/);
       assert.match(sql, /"shippingDestinationSource" = \?/);
       assert.ok(values.includes("seller-1") && values.includes("STRIPE_CHECKOUT"));
       reset({ userId: "seller-user", results: [[{ id: "seller-1" }], [{ shippingDestination: destination }]] });
@@ -379,7 +379,7 @@ test("guest receipt access and problem recording use the existing checkout and O
       const { sql, values } = state.queries[2];
       assert.match(sql, /"shippingDestinationSource" = \?/);
       assert.match(sql, /"shippingDestination" IS NOT NULL/);
-      assert.match(sql, /"sellerTransferStatus" = 'PENDING' AND "buyerReportedProblemAt" IS NULL/);
+      assert.match(sql, /"sellerTransferStatus" IN \('PENDING',\s*'DIRECT_STRIPE'\) AND "buyerReportedProblemAt" IS NULL/);
       assert.ok(!JSON.stringify(values).includes(destination.line1));
       assert.doesNotMatch(sql.split("WHERE")[0], /"shippingDestination"\s*=/);
     });
@@ -488,7 +488,7 @@ test("guest receipt access and problem recording use the existing checkout and O
         assert.ok(query.values.includes("The package arrived damaged."));
         assert.match(query.sql, /o\."paymentStatus" = 'PAID'/);
         assert.match(query.sql, /o\."sellerTransferStatus" IN \('PENDING', 'ON_HOLD'\)/);
-        assert.match(query.sql, /"sellerTransferStatus" = 'ON_HOLD'/);
+        assert.match(query.sql, /"sellerTransferStatus" = CASE\s+WHEN o\."stripeCheckoutAccountId" IS NOT NULL\s+THEN o\."sellerTransferStatus"\s+ELSE 'ON_HOLD'\s+END/);
         assert.match(query.sql, /o\."stripeTransferId" IS NULL AND o\."sellerTransferredAt" IS NULL/);
         assert.match(query.sql, /o\."guestOrderTokenHash" = \?/);
         assert.match(query.sql, /u\."clerkUserId" = \?/);

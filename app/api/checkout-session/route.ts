@@ -55,7 +55,7 @@ export async function GET(request: Request) {
           OR EXISTS (SELECT 1 FROM "OrderPaymentReview" q WHERE q."orderId" = o."id" AND q."action" = 'DISPUTE_OBSERVED')) AS "paymentReviewRequired",
         EXISTS (SELECT 1 FROM "OrderPaymentReview" q WHERE q."orderId" = o."id" AND q."action" = 'BUYER_HOLD_CLEARED') AS "priorProblemReviewed",
         o."id" AS "orderDbId", NULL::text AS "reservationId",
-        l."id" AS "listingId", o."sellerId", o."buyerUserId"
+        l."id" AS "listingId", o."sellerId", o."buyerUserId", o."stripeCheckoutAccountId"
       FROM "Order" o
       JOIN "Listing" l ON l."id" = o."listingId"
       JOIN "Seller" s ON s."id" = o."sellerId"
@@ -78,7 +78,7 @@ export async function GET(request: Request) {
         NULL::text AS "sellerTransferStatus", NULL::text AS "stripeTransferId",
         NULL::timestamp AS "sellerTransferredAt", false AS "paymentReviewRequired", false AS "priorProblemReviewed", NULL::text AS "orderDbId",
         l."reservationId", l."id" AS "listingId", l."sellerId",
-        l."reservedByUserId" AS "buyerUserId"
+        l."reservedByUserId" AS "buyerUserId", l."stripeCheckoutAccountId"
       FROM "Listing" l
       JOIN "Seller" s ON s."id" = l."sellerId"
       LEFT JOIN "User" u ON u."id" = l."reservedByUserId"
@@ -110,7 +110,7 @@ export async function GET(request: Request) {
       if (!secretKey) return json({ ok: false, error: "Order verification is unavailable." }, 503);
 
       const stripe = new Stripe(secretKey);
-      const session = await stripe.checkout.sessions.retrieve(sessionId);
+      const session = await stripe.checkout.sessions.retrieve(sessionId, {}, row.stripeCheckoutAccountId ? { stripeAccount: String(row.stripeCheckoutAccountId) } : {});
       const metadata = session.metadata || {};
       if (session.id !== sessionId || session.mode !== "payment" ||
           session.currency !== "usd" || session.amount_total !== amountCents ||
@@ -191,19 +191,28 @@ export async function POST(request: Request) {
     if (!databaseUrl) return json({ ok: false, error: "Problem reporting is unavailable." }, 503);
 
     const sql = neon(databaseUrl);
-    // Ownership and transfer state are checked in the write, not just a prior read.
-    // Repeated reports preserve the first timestamp and description. Mark the
-    // existing transfer status ON_HOLD (including existing destination holds) so a future pending-only release query
-    // cannot select the reported order. No money is moved.
+    // Ownership and payment state are checked in the write.
+    // Repeated reports preserve the first timestamp and description.
+    // Direct payments retain their Stripe-managed status.
+    // Only historical platform-managed orders retain the legacy hold.
+    // No money is moved.
     const rows = await sql`
       UPDATE "Order" o
       SET "buyerReportedProblemAt" = COALESCE(o."buyerReportedProblemAt", NOW()),
           "buyerProblemDetails" = CASE WHEN o."buyerReportedProblemAt" IS NULL THEN ${details} ELSE o."buyerProblemDetails" END,
-          "sellerTransferStatus" = 'ON_HOLD',
+          "sellerTransferStatus" = CASE
+            WHEN o."stripeCheckoutAccountId" IS NOT NULL
+            THEN o."sellerTransferStatus"
+            ELSE 'ON_HOLD'
+          END,
           "updatedAt" = CASE WHEN o."buyerReportedProblemAt" IS NULL OR o."sellerTransferStatus" = 'PENDING' THEN NOW() ELSE o."updatedAt" END
       WHERE o."stripeCheckoutSessionId" = ${sessionId}
         AND o."paymentStatus" = 'PAID'
-        AND o."sellerTransferStatus" IN ('PENDING', 'ON_HOLD')
+        AND (
+          (o."stripeCheckoutAccountId" IS NOT NULL AND o."sellerTransferStatus" = 'DIRECT_STRIPE')
+          OR
+          (o."stripeCheckoutAccountId" IS NULL AND o."sellerTransferStatus" IN ('PENDING', 'ON_HOLD'))
+        )
         AND o."stripeTransferId" IS NULL AND o."sellerTransferredAt" IS NULL
         AND (
           (o."buyerUserId" IS NOT NULL AND EXISTS (

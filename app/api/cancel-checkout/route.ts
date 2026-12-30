@@ -17,7 +17,7 @@ export async function POST(request: Request) {
     if (!databaseUrl || !secretKey) return NextResponse.json({ error: "Checkout unavailable" }, { status: 503 });
     const sql = neon(databaseUrl);
     const rows = await sql`
-      SELECT l."id", l."stripeCheckoutSessionId", l."reservedByUserId", l."guestCheckoutTokenHash"
+      SELECT l."id", l."stripeCheckoutSessionId", l."stripeCheckoutAccountId", l."reservedByUserId", l."guestCheckoutTokenHash"
       FROM "Listing" l
       LEFT JOIN "User" u ON u."id" = l."reservedByUserId"
       WHERE l."reservationId" = ${reservationId} AND (
@@ -48,13 +48,16 @@ if (
     const sessionId = rows[0].stripeCheckoutSessionId;
     if (!sessionId) return NextResponse.json({ error: "Checkout still preparing" }, { status: 409 });
     const stripe = new Stripe(secretKey);
-    let session = await stripe.checkout.sessions.retrieve(String(sessionId));
+    const accountOptions = reservation.stripeCheckoutAccountId
+      ? { stripeAccount: String(reservation.stripeCheckoutAccountId) }
+      : {};
+    let session = await stripe.checkout.sessions.retrieve(String(sessionId), {}, accountOptions);
     if (session.status === "open") {
       try {
-        session = await stripe.checkout.sessions.expire(String(sessionId));
+        session = await stripe.checkout.sessions.expire(String(sessionId), {}, accountOptions);
       } catch {
         // A concurrent payment may have completed. Recheck Stripe before release.
-        session = await stripe.checkout.sessions.retrieve(String(sessionId));
+        session = await stripe.checkout.sessions.retrieve(String(sessionId), {}, accountOptions);
       }
     }
     if (session.status !== "expired" || session.payment_status === "paid") {
@@ -62,7 +65,7 @@ if (
     }
     const releasedRows = await sql`
       UPDATE "Listing" SET "reservedByUserId" = NULL, "guestCheckoutTokenHash" = NULL, "reservedUntil" = NULL,
-      "reservationId" = NULL, "reservedShippingQuoteId" = NULL, "stripeCheckoutSessionId" = NULL, "updatedAt" = NOW()
+      "reservationId" = NULL, "reservedShippingQuoteId" = NULL, "stripeCheckoutSessionId" = NULL, "stripeCheckoutAccountId" = NULL, "updatedAt" = NOW()
       WHERE "id" = ${String(rows[0].id)} AND "reservationId" = ${reservationId}
       AND "stripeCheckoutSessionId" = ${String(sessionId)} AND "status" = 'ACTIVE'
 RETURNING "id"

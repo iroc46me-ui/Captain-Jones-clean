@@ -185,8 +185,8 @@ export default function OrdersPage() {
                         Order: {order.id}
                       </p>
 
-                      {order.deliveryVerifiedAt && order.inspectionEndsAt && (
-                        <p className="mt-2 text-sm text-cyan-200">Inspection ends: {new Date(order.inspectionEndsAt).toLocaleString()}</p>
+                      {order.deliveryVerifiedAt && (
+                        <p className="mt-2 text-sm text-cyan-200">Delivery verified: {new Date(order.deliveryVerifiedAt).toLocaleString()}</p>
                       )}
                       {order.buyerReportedProblemAt && (
                         <p className="mt-2 text-sm text-amber-200">Problem recorded for review</p>

@@ -69,8 +69,121 @@ export async function POST(request: Request) {
   }
 
   try {
+    const expectedMode = process.env.STRIPE_EXPECTED_MODE ?? "test";
+    if (
+      (expectedMode !== "test" && expectedMode !== "live") ||
+      event.livemode !== (expectedMode === "live") ||
+      !(secretKey.startsWith(`sk_${expectedMode}_`) || secretKey.startsWith(`rk_${expectedMode}_`))
+    ) {
+      return NextResponse.json({ error: "Stripe mode mismatch." }, { status: 400 });
+    }
+
     // Risk events are additive; never reopen a transfer based on an event's status.
     if (riskTypes.has(event.type)) {
+      if (event.account) {
+        const risk = await parseRiskEvent(stripe, event, true);
+
+        const orders = await sql`
+          SELECT "id" FROM "Order"
+          WHERE "stripePaymentIntentId" = ${risk.paymentIntentId}
+            AND "stripeCheckoutAccountId" = ${event.account}
+        `;
+
+        if (orders.length === 0) {
+          const intent = await stripe.paymentIntents.retrieve(
+            risk.paymentIntentId,
+            {},
+            { stripeAccount: event.account }
+          );
+
+          const metadata = intent.metadata || {};
+
+          if (
+            metadata.sellerStripeAccountId !== event.account ||
+            !metadata.listingId ||
+            !metadata.reservationId
+          ) {
+            return NextResponse.json({ received: true });
+          }
+
+          const reservations = await sql`
+            SELECT "id" FROM "Listing"
+            WHERE "id" = ${metadata.listingId}
+              AND "reservationId" = ${metadata.reservationId}
+              AND "stripeCheckoutAccountId" = ${event.account}
+              AND "stripeCheckoutSessionId" IS NOT NULL
+          `;
+
+          if (reservations.length === 0) {
+            return NextResponse.json({ received: true });
+          }
+
+          return NextResponse.json(
+            { error: "Connected payment order not yet available." },
+            { status: 503 }
+          );
+        }
+
+        const currentCharge = await stripe.charges.retrieve(
+          risk.chargeId,
+          {},
+          { stripeAccount: event.account }
+        );
+
+        const currentIntentId =
+          typeof currentCharge.payment_intent === "string"
+            ? currentCharge.payment_intent
+            : currentCharge.payment_intent?.id;
+
+        if (
+          currentCharge.id !== risk.chargeId ||
+          currentCharge.livemode !== event.livemode ||
+          currentIntentId !== risk.paymentIntentId
+        ) {
+          return NextResponse.json(
+            { error: "Connected charge mismatch." },
+            { status: 409 }
+          );
+        }
+
+        const fullyRefunded =
+          currentCharge.refunded === true &&
+          currentCharge.amount_refunded === currentCharge.amount;
+
+        await sql`
+          INSERT INTO "PaymentRiskEvent" (
+            "eventId", "stripePaymentIntentId", "stripeChargeId",
+            "eventType", "objectId", "objectStatus",
+            "amountCents", "stripeCreatedAt"
+          )
+          SELECT
+            ${risk.eventId}, ${risk.paymentIntentId}, ${risk.chargeId},
+            ${risk.type}, ${risk.objectId}, ${risk.status},
+            ${risk.amountCents},
+            (to_timestamp(${risk.created}::double precision) AT TIME ZONE 'UTC')
+          WHERE EXISTS (
+            SELECT 1 FROM "Order"
+            WHERE "stripePaymentIntentId" = ${risk.paymentIntentId}
+              AND "stripeCheckoutAccountId" = ${event.account}
+          )
+          ON CONFLICT ("eventId") DO NOTHING
+        `;
+
+        if (fullyRefunded) {
+          await sql`
+            UPDATE "Order"
+            SET "paymentStatus" = 'REFUNDED',
+                "updatedAt" = NOW()
+            WHERE "stripePaymentIntentId" = ${risk.paymentIntentId}
+              AND "stripeCheckoutAccountId" = ${event.account}
+              AND "sellerTransferStatus" = 'DIRECT_STRIPE'
+              AND "amountCents" = ${currentCharge.amount}
+              AND "paymentStatus" = 'PAID'
+          `;
+        }
+
+        return NextResponse.json({ received: true });
+      }
       if (!testReviewIngestionEnabled() || event.livemode !== false || event.account) {
         return NextResponse.json({ error: "Test payment review disabled or event scope invalid." }, { status: 503 });
       }
@@ -103,9 +216,10 @@ export async function POST(request: Request) {
   "reservedUntil" = NULL,
   "reservationId" = NULL,
             "reservedShippingQuoteId" = NULL,
-  "stripeCheckoutSessionId" = NULL,
+  "stripeCheckoutSessionId" = NULL, "stripeCheckoutAccountId" = NULL,
   "updatedAt" = NOW()
           WHERE "reservationId" = ${reservationId} AND "stripeCheckoutSessionId" = ${expired.id}
+          AND "stripeCheckoutAccountId" IS NOT DISTINCT FROM ${event.account ?? null}
           AND "status" = 'ACTIVE'
         `;
       }
@@ -121,6 +235,9 @@ export async function POST(request: Request) {
       }
 
       const metadata = session.metadata || {};
+      if (event.account && metadata.sellerStripeAccountId !== event.account) {
+        return NextResponse.json({ error: "Stripe seller account mismatch." }, { status: 409 });
+      }
 
       const listingId = metadata.listingId;
       const listingSlug = metadata.listingSlug;
@@ -420,12 +537,49 @@ listing.reservedByUserId !== buyerUserId ||
       // unmatched destination to the seller or substitute the quoted ZIP.
       const destination = quoteZip && verifiedDestination?.postalCode.slice(0, 5) !== quoteZip ? null : verifiedDestination;
       const shippingStatus = destination ? "AWAITING_SHIPMENT" : DESTINATION_REVIEW;
-      const transferStatus = destination ? "PENDING" : "ON_HOLD";
+      const transferStatus = event.account ? "DIRECT_STRIPE" : destination ? "PENDING" : "ON_HOLD";
 
       const paymentIntentId =
         typeof session.payment_intent === "string"
           ? session.payment_intent
           : session.payment_intent?.id || null;
+
+      if (event.account) {
+        if (
+          !paymentIntentId ||
+          session.mode !== "payment" ||
+          session.currency !== "usd" ||
+          session.amount_total !== totalCents
+        ) {
+          return NextResponse.json(
+            { error: "Invalid direct payment evidence." },
+            { status: 409 }
+          );
+        }
+
+        const intent = await stripe.paymentIntents.retrieve(
+          paymentIntentId,
+          {},
+          { stripeAccount: event.account }
+        );
+
+        if (
+          intent.id !== paymentIntentId ||
+          intent.livemode !== event.livemode ||
+          intent.status !== "succeeded" ||
+          intent.currency !== "usd" ||
+          intent.amount !== totalCents ||
+          intent.amount_received !== totalCents ||
+          intent.application_fee_amount !== harborFeeInCents ||
+          intent.transfer_data != null ||
+          intent.on_behalf_of != null
+        ) {
+          return NextResponse.json(
+            { error: "Direct payment or commission mismatch." },
+            { status: 409 }
+          );
+        }
+      }
 
       /*
        * Finalize only the listing that still owns this exact
@@ -443,7 +597,7 @@ listing.reservedByUserId !== buyerUserId ||
             "reservedUntil" = NULL,
             "reservationId" = NULL,
             "reservedShippingQuoteId" = NULL,
-            "stripeCheckoutSessionId" = NULL,
+            "stripeCheckoutSessionId" = NULL, "stripeCheckoutAccountId" = NULL,
             "updatedAt" = NOW()
           WHERE
             "id" = ${listingId}
@@ -458,6 +612,7 @@ listing.reservedByUserId !== buyerUserId ||
             AND "guestCheckoutTokenHash" IS NOT DISTINCT FROM ${guestOrderTokenHash}
             AND "reservationId" = ${reservationId}
             AND "stripeCheckoutSessionId" = ${session.id}
+            AND "stripeCheckoutAccountId" IS NOT DISTINCT FROM ${event.account ?? null}
             AND "reservedShippingQuoteId" IS NOT DISTINCT FROM ${quoteId}
             AND "priceCents" = ${priceCents}
             AND (${quoteId}::text IS NULL OR "shippingRevision" = ${listing.shippingRevision ?? null})
@@ -475,7 +630,7 @@ listing.reservedByUserId !== buyerUserId ||
 "buyerName",
 "guestOrderTokenHash",
 "stripeCheckoutSessionId",
-            "stripePaymentIntentId",
+            "stripeCheckoutAccountId", "stripePaymentIntentId",
             "amountCents", "shippingQuoteId", "itemAmountCents", "shippingAmountCents",
             "harborFeeInCents",
             "sellerAmountCents",
@@ -495,7 +650,7 @@ ${buyerEmail},
 ${buyerName},
 ${guestOrderTokenHash},
 ${session.id},
-            ${paymentIntentId},
+            ${event.account ?? null}, ${paymentIntentId},
             ${totalCents}, ${quoteId}, ${quoteId ? priceCents : null}, ${quoteId ? shippingCents : null},
             ${harborFeeInCents},
             ${sellerAmountInCents},
@@ -503,7 +658,7 @@ ${session.id},
             ${shippingStatus},
             ${shippingTerms}, ${destination ? JSON.stringify(destination) : null}::jsonb,
             ${destination ? DESTINATION_SOURCE : null},
-            CASE WHEN EXISTS (SELECT 1 FROM "PaymentRiskEvent" r
+            CASE WHEN ${event.account ?? null}::text IS NULL AND EXISTS (SELECT 1 FROM "PaymentRiskEvent" r
               WHERE r."stripePaymentIntentId" = ${paymentIntentId}) THEN 'ON_HOLD' ELSE ${transferStatus} END,
             NOW(),
             NOW()

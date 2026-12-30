@@ -87,8 +87,11 @@ export async function POST(request: Request) {
         AND o."buyerUserId" <> s."userId"
         AND LEFT(o."stripeCheckoutSessionId", 8) = 'cs_live_'
         AND o."deliveryVerifiedAt" IS NOT NULL
-        AND o."inspectionEndsAt" =
-            o."deliveryVerifiedAt" + interval '72 hours'
+        AND o."inspectionEndsAt" = CASE
+                WHEN o."stripeCheckoutAccountId" IS NOT NULL
+                THEN o."deliveryVerifiedAt"
+                ELSE o."deliveryVerifiedAt" + interval '72 hours'
+              END
         AND o."inspectionEndsAt" <=
             (statement_timestamp() AT TIME ZONE 'UTC')
         AND o."inspectionEndsAt" + interval '30 days' >
