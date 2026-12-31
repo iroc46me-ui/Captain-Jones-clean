@@ -464,6 +464,7 @@ if (!origin || !/^https?:\/\/[^/]+$/i.test(origin)) {
       await stripe.checkout.sessions.create({
         mode: "payment",
         payment_method_types: ["card"],
+        automatic_tax: { enabled: true },
         client_reference_id: reservationId,
         customer_creation: "always",
 billing_address_collection: "required",
@@ -481,13 +482,14 @@ billing_address_collection: "required",
                   `Sold by ${sellerName}`,
               },
 
+              tax_behavior: "exclusive",
               unit_amount: priceInCents,
             },
 
             quantity: 1,
           },
           ...(shippingCents > 0 ? [{
-            price_data: { currency: "usd", product_data: { name: "Agreed shipping" }, unit_amount: shippingCents },
+            price_data: { currency: "usd", product_data: { name: "Agreed shipping", tax_code: "txcd_92010001" }, tax_behavior: "exclusive" as const, unit_amount: shippingCents },
             quantity: 1,
           }] : []),
         ],

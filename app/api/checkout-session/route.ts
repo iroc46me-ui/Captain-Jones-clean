@@ -101,6 +101,7 @@ export async function GET(request: Request) {
 
     const recorded = row.source === "recorded";
     let paymentConfirmed = false;
+    let receiptAmountCents = amountCents;
     let orderedAt = new Date(row.createdAt).toISOString();
     if (recorded) {
       // Signed webhook has already recorded the order; avoid unnecessary Stripe calls.
@@ -113,7 +114,17 @@ export async function GET(request: Request) {
       const session = await stripe.checkout.sessions.retrieve(sessionId, {}, row.stripeCheckoutAccountId ? { stripeAccount: String(row.stripeCheckoutAccountId) } : {});
       const metadata = session.metadata || {};
       if (session.id !== sessionId || session.mode !== "payment" ||
-          session.currency !== "usd" || session.amount_total !== amountCents ||
+          session.currency !== "usd" ||
+          (session.amount_subtotal ?? session.amount_total) !== amountCents ||
+          session.amount_total !== amountCents + (session.total_details?.amount_tax ?? 0) ||
+          !Number.isSafeInteger(session.total_details?.amount_tax ?? 0) ||
+          (session.total_details?.amount_tax ?? 0) < 0 ||
+          (session.total_details?.amount_discount ?? 0) !== 0 ||
+          (session.total_details?.amount_shipping ?? 0) !== 0 ||
+          ((session.livemode || (session.total_details?.amount_tax ?? 0) > 0) &&
+            (!session.automatic_tax?.enabled ||
+             session.automatic_tax.status !== "complete" ||
+             session.total_details == null)) ||
           metadata.reservationId !== row.reservationId ||
           metadata.listingId !== row.listingId || metadata.sellerId !== row.sellerId ||
           (metadata.shippingQuoteId ?? null) !== (row.shippingQuoteId ?? null) ||
@@ -123,6 +134,7 @@ export async function GET(request: Request) {
             : metadata.checkoutType !== "registered" || metadata.buyerUserId !== row.buyerUserId)) {
         return json({ ok: false, error: "Checkout verification is unavailable." }, 409);
       }
+      receiptAmountCents = session.amount_total!;
       paymentConfirmed = session.payment_status === "paid";
       orderedAt = new Date(session.created * 1000).toISOString();
     }
@@ -134,7 +146,7 @@ export async function GET(request: Request) {
       order: {
         title: row.title,
         slug: row.slug,
-        price: priceLabel(amountCents),
+        price: priceLabel(receiptAmountCents),
         itemPrice: row.shippingQuoteId != null ? priceLabel(Number(row.itemAmountCents)) : null,
         shippingPrice: row.shippingQuoteId != null ? priceLabel(Number(row.shippingAmountCents)) : null,
         seller: row.seller,

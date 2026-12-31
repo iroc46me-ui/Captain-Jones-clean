@@ -481,13 +481,39 @@ listing.reservedByUserId !== buyerUserId ||
             String(priceCents) !== metadata.itemAmountCents || String(shippingCents) !== metadata.shippingAmountCents ||
             !Number.isInteger(fee) || fee < 0 || fee > 100 || String(fee) !== metadata.feePercent ||
             getHarborSaleBreakdown(priceCents, shippingCents, 0, fee).harborFeeCents !== harborFeeInCents ||
-            session.amount_total !== priceCents + shippingCents) {
+            (session.amount_subtotal ?? session.amount_total) !== priceCents + shippingCents) {
           return NextResponse.json({ ok: false, error: "Quoted payment amounts do not match." }, { status: 409 });
         }
       } else if (metadata.shippingTerms === QUOTED_SHIPPING) {
         return NextResponse.json({ ok: false, error: "Missing quoted shipping reservation." }, { status: 409 });
       }
-      const totalCents = priceCents + shippingCents;
+      const subtotalCents = priceCents + shippingCents;
+      const taxCents = session.total_details?.amount_tax ?? 0;
+      const totalCents = subtotalCents + taxCents;
+
+      if (
+        !Number.isSafeInteger(taxCents) ||
+        taxCents < 0 ||
+        totalCents > 2147483647 ||
+        (session.total_details?.amount_discount ?? 0) !== 0 ||
+        (session.total_details?.amount_shipping ?? 0) !== 0 ||
+        (session.amount_subtotal ?? session.amount_total) !== subtotalCents ||
+        (event.livemode && (
+          !session.automatic_tax?.enabled ||
+          session.automatic_tax.status !== "complete" ||
+          session.total_details == null
+        )) ||
+        (taxCents > 0 && (
+          !event.account ||
+          !session.automatic_tax?.enabled ||
+          session.automatic_tax.status !== "complete"
+        ))
+      ) {
+        return NextResponse.json(
+          { error: "Invalid Stripe tax or subtotal evidence." },
+          { status: 409 }
+        );
+      }
 
       // Direct payments must match the existing seller commission policy.
       if (event.account) {
@@ -520,7 +546,7 @@ listing.reservedByUserId !== buyerUserId ||
         );
 
         const expectedBreakdown = getHarborSaleBreakdown(
-          priceCents, shippingCents, 0, expectedFee
+          priceCents, shippingCents, taxCents, expectedFee
         );
 
         if (
@@ -535,7 +561,7 @@ listing.reservedByUserId !== buyerUserId ||
         }
       }
       if (
-        harborFeeInCents + sellerAmountInCents !==
+        harborFeeInCents + sellerAmountInCents + taxCents !==
         totalCents
       ) {
         console.error(
