@@ -80,14 +80,6 @@ export async function POST(request: Request) {
       );
     }
 
-    // Live marketplace payments must remain disabled until the accountable
-    // tax calculation, records and remittance workflow has been verified.
-    if (expectedMode === "live") {
-      return NextResponse.json({
-        ok: false, code: "TAX_CONFIGURATION_PENDING",
-        error: "Live purchases are not yet available.",
-      }, { status: 503 });
-    }
 
     if (!databaseUrl) {
       return NextResponse.json(
