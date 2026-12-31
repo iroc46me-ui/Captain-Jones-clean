@@ -8,12 +8,18 @@ export async function POST(request: Request) {
   try {
     const secretKey = process.env.STRIPE_SECRET_KEY;
     const databaseUrl = process.env.DATABASE_URL;
-    // Temporary migration safeguard: test onboarding only.
+    // Seller onboarding requires explicitly enabled, matching credentials.
+    const expectedMode = process.env.STRIPE_EXPECTED_MODE;
     if (
       process.env.ENABLE_STRIPE_ONBOARDING !== "true" ||
-      process.env.STRIPE_EXPECTED_MODE !== "test" ||
+      (expectedMode !== "test" && expectedMode !== "live") ||
       !secretKey ||
-      !secretKey.startsWith("sk_test_")
+      !(
+        secretKey.startsWith(`sk_${expectedMode}_`) ||
+        secretKey.startsWith(`rk_${expectedMode}_`)
+      ) ||
+      (expectedMode === "live" &&
+        process.env.VERCEL_ENV !== "production")
     ) {
       return NextResponse.json(
         { ok: false, error: "Seller payment onboarding is temporarily unavailable." },
