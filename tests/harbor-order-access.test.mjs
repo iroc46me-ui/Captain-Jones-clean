@@ -109,18 +109,24 @@ test("guest receipt access and problem recording use the existing checkout and O
       assert.equal(guestOrderCookieHash(receipt(cookie+"; "+cookie), sessionId), null);
       assert.equal(guestOrderCookieHash(receipt(guestOrderCookieName(sessionId)+"=short"), sessionId), null);
     });
-    await t.test("new live purchases are blocked until the tax workflow is complete", async () => {
-      reset();
+    await t.test("live checkout uses automatic tax and preserves seller commission", async () => {
+      reset({
+        results: [[listing], [{ id: "seller-1", name: "Workshop", stripeAccountId: "acct_sim" }], [{ id: listing.id }]],
+        session: { id: "cs_live_simulated", url: "https://checkout.stripe.com/simulation" },
+      });
       process.env.STRIPE_EXPECTED_MODE = "live";
       process.env.STRIPE_SECRET_KEY = "sk_live_simulated";
       try {
         const response = await startCheckout(new Request(site + "/api/create-checkout-session", {
           method: "POST", body: JSON.stringify({ slug: listing.slug }), headers: { "Content-Type": "application/json" },
         }));
-        assert.equal(response.status, 503);
-        assert.equal((await response.json()).code, "TAX_CONFIGURATION_PENDING");
-        assert.equal(state.queries.length, 0);
-        assert.equal(state.stripeCalls.length, 0);
+        assert.equal(response.status, 200);
+        assert.equal(state.stripeCalls[0][0], "create");
+        const options = state.stripeCalls[0][1];
+        assert.equal(options.automatic_tax.enabled, true);
+        assert.equal(options.metadata.feePercent, "10");
+        assert.equal(Number(options.metadata.harborFeeInCents), Math.round(listing.priceCents * 0.10));
+        assert.equal(options.payment_intent_data.application_fee_amount, Number(options.metadata.harborFeeInCents));
       } finally {
         process.env.STRIPE_EXPECTED_MODE = "test";
         process.env.STRIPE_SECRET_KEY = "sk_test_simulated";
