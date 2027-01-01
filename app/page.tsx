@@ -1306,11 +1306,11 @@ function SellerInviteForm() {
         </p>
 
         <h2 className="mt-3 text-4xl font-bold tracking-tight sm:text-5xl">
-          {enrollmentOpen ? "Apply to become an early harbor seller." : "Prepare to join the Harbor."}
+          {enrollmentOpen ? "Apply to become a Harbor seller." : "Prepare to join the Harbor."}
         </h2>
 
         <p className="mt-4 max-w-4xl text-lg leading-7 text-slate-300">
-          During Harbor Alpha, sellers are curated carefully to help establish
+          Seller applications are reviewed carefully to help maintain
           trust, atmosphere, quality listings, and discovery culture.
         </p>
 
@@ -1321,7 +1321,7 @@ function SellerInviteForm() {
               {enrollmentOpen ? (
                 <a className="rounded-full bg-amber-300 px-6 py-3 font-bold text-slate-950" href="/sign-up?redirect_url=%2F%23join">Create an account</a>
               ) : (
-                <p className="w-full text-amber-100">New registrations and seller applications will open at launch.</p>
+                <p className="w-full text-amber-100">Seller enrollment is temporarily unavailable. Existing members may still sign in.</p>
               )}
               <a className="rounded-full border border-amber-300 px-6 py-3 font-bold" href="/sign-in?redirect_url=%2F%23join">Sign in</a>
             </div>
@@ -1333,7 +1333,7 @@ function SellerInviteForm() {
             </p>
           ) : error && error.includes("Refresh to try again") ? null : !enrollmentOpen ? (
             <p className="mt-6 rounded-xl border border-amber-300/40 p-4 text-amber-100" role="status">
-              New seller applications will open at launch.
+              New seller applications are temporarily unavailable.
             </p>
           ) : (
         <form onSubmit={handleSubmit} className="mt-8">

@@ -17,7 +17,7 @@ export default function HarborAlpha() {
         <div className="grid gap-10 lg:grid-cols-[1fr_auto] lg:items-center">
           <div>
             <p className="text-sm font-bold uppercase tracking-[0.32em] text-amber-400">
-              Harbor Alpha
+              Founding Crew
             </p>
 
             <h2 className="mt-4 max-w-3xl text-3xl font-bold leading-tight sm:text-4xl">
@@ -38,7 +38,7 @@ export default function HarborAlpha() {
 
             <div className="mt-8 rounded-2xl border border-cyan-300/15 bg-cyan-300/[0.04] px-5 py-4">
               <p className="font-semibold text-cyan-100">
-                Approved sellers joining before launch or within its first 90 days earn permanent Founding Crew recognition and a {FOUNDING_HARBOR_FEE_PERCENT}% selling commission for the lifetime of Davey Jones Junk-N-Treasure, starting no earlier than official launch. This benefit is nontransferable. The standard commission for other sellers is {STANDARD_HARBOR_FEE_PERCENT}% with no commission cap. Registered buyers and sellers will also have a separate ${HARBOR_MEMBERSHIP_MONTHLY_CENTS / 100} monthly membership. Guest browsing and purchases remain membership-free.
+                Approved sellers joining before launch or within its first 90 days earn permanent Founding Crew recognition and a {FOUNDING_HARBOR_FEE_PERCENT}% selling commission for the lifetime of Davey Jones Junk-N-Treasure, starting no earlier than official launch. This benefit is nontransferable. The standard commission for other sellers is {STANDARD_HARBOR_FEE_PERCENT}% with no commission cap. A future membership for registered buyers and sellers is planned at ${HARBOR_MEMBERSHIP_MONTHLY_CENTS / 100} per month. Membership billing is currently deferred. Guest browsing and purchases remain membership-free.
               </p>
               <Link href="/membership" className="mt-3 inline-block text-sm text-cyan-200 underline">Membership details</Link>
             </div>

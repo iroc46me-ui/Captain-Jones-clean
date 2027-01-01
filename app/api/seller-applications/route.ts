@@ -26,7 +26,7 @@ export async function POST(request: Request) {
   if (process.env.ENABLE_SELLER_ENROLLMENT !== "true") {
     return reply({
       success: false,
-      error: "The Harbor is open for preview. New seller applications will open at launch."
+      error: "Seller applications are temporarily unavailable. Please try again later."
     }, 503);
   }
   try {

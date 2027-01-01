@@ -350,7 +350,7 @@ if (
           </p>
 
           <div className="mt-4 rounded-xl border border-amber-300/20 p-4 text-sm leading-6 text-stone-200">
-            <p>Applicable tax and any agreed shipping must be shown separately before live payment. Tax calculation is not yet enabled in this development checkout. The displayed item price is not a final tax-inclusive quote.</p>
+            <p>Review the final payment total, including any agreed shipping and applicable tax, in Stripe Checkout before authorizing payment. The displayed item price does not necessarily include tax.</p>
             <Link href="/harbor-fees" className="mt-2 inline-block text-cyan-200 underline">View Harbor fees and taxes</Link>
           </div>
 

@@ -136,7 +136,7 @@ export default function LocalPickupPage() {
         {/* ALPHA NOTE */}
         <div className="mt-10 rounded-3xl border border-cyan-300/20 bg-cyan-300/10 p-7">
           <h2 className="font-serif text-2xl font-bold text-cyan-100">
-            Local Pickup During Harbor Alpha
+            Local Pickup at the Harbor
           </h2>
 
           <p className="mt-3 leading-7 text-stone-300">

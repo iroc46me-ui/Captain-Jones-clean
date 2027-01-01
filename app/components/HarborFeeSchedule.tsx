@@ -14,16 +14,16 @@ export default function HarborFeeSchedule({ detailed = false }: { detailed?: boo
   return (
     <div className="space-y-6 text-stone-200">
       <p className="rounded-xl border border-amber-300/20 bg-amber-300/[0.06] p-4 text-sm leading-6 text-amber-100">
-        Approved launch fee schedule. Membership billing, buyer-paid shipping and applicable tax collection are being prepared; live charges are not enabled by this schedule.
+        Current marketplace fee schedule. Registration is free. The planned monthly membership charge is not active. Marketplace purchases are separate from membership billing.
       </p>
       <dl className="divide-y divide-white/10 rounded-2xl border border-white/10 bg-slate-950/55 px-4 sm:px-6">
         {[
           ["Public browsing and guest purchases", "No membership fee"],
-          ["Registered buyer or seller", money(HARBOR_MEMBERSHIP_MONTHLY_CENTS) + " / month"],
+          ["Registered buyer or seller", "Free currently; planned " + money(HARBOR_MEMBERSHIP_MONTHLY_CENTS) + " / month"],
           ["Founding Crew lifetime commission", FOUNDING_HARBOR_FEE_PERCENT + "% for the lifetime of DJJT"],
           ["Standard seller commission", STANDARD_HARBOR_FEE_PERCENT + "%"],
           ["Commission cap", "None"],
-          ["Listing fees during Harbor Alpha", "$0"],
+          ["Current listing fees", "$0"],
         ].map(([label, value]) => (
           <div key={label} className="grid gap-1 py-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center sm:gap-4">
             <dt className="min-w-0 font-medium">{label}</dt>
@@ -32,12 +32,12 @@ export default function HarborFeeSchedule({ detailed = false }: { detailed?: boo
         ))}
       </dl>
       <p className="leading-7">One membership covers both buying and selling. Approved Founding Crew sellers joining before launch or within its first {FOUNDING_ENROLLMENT_DAYS} days receive a permanent {FOUNDING_HARBOR_FEE_PERCENT}% selling commission for the lifetime of Davey Jones Junk-N-Treasure, starting no earlier than launch. Founding Crew recognition and the commission benefit are nontransferable. The enrollment window does not limit the duration of the benefit.</p>
-      <p className="leading-7">The commission is calculated on the item price plus any agreed buyer-paid shipping, excluding government tax. It is deducted from seller proceeds. Membership is a separate recurring charge; guests still pay for items, shipping when applicable, and any applicable tax.</p>
+      <p className="leading-7">The commission is calculated on the item price plus any agreed buyer-paid shipping, excluding government tax. It is deducted from seller proceeds. The planned membership is separate from marketplace payments; guests still pay for items, shipping when applicable, and any applicable tax.</p>
       {detailed ? (
         <>
           <section className="space-y-3">
             <h2 className="font-serif text-2xl font-bold text-amber-200">Taxes and payment totals</h2>
-            <p className="leading-7">Any legally applicable tax must be calculated and shown separately before payment. The amount depends on the transaction and jurisdiction, including how shipping and membership are taxed. Tax is not Harbor commission or seller proceeds. Tax collection and filing are not yet active in this development build.</p>
+            <p className="leading-7">Any legally applicable tax must be calculated and shown separately before payment. The amount depends on the transaction and jurisdiction, including how shipping and membership are taxed. Tax is not Harbor commission or seller proceeds. Applicable tax is calculated through Stripe Checkout according to the transaction and seller tax configuration.</p>
             <p className="leading-7">Sellers arrange their own shipping. The final agreed shipping charge will be included in the on-site payment; no separate off-site payments. The buyer will see an itemized total, and the seller will see the commission and expected proceeds before completing a sale.</p>
           </section>
           <section className="rounded-2xl border border-cyan-300/20 bg-slate-950/70 p-4 sm:p-6">

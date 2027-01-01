@@ -79,7 +79,7 @@ export default function ContactPage() {
 
         <section className="mt-6 rounded-3xl border border-white/10 bg-white/[0.04] p-7">
           <h2 className="font-serif text-2xl font-bold text-amber-200">
-            Harbor Alpha Support
+            Harbor Support
           </h2>
 
           <p className="mt-3 leading-7 text-stone-300">
