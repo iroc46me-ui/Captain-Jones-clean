@@ -103,8 +103,8 @@ export async function POST(request: Request) {
       `https://api.stripe.com/v2/core/accounts/${encodeURIComponent(ownedAccountId)}`
     );
 
-    verificationUrl.searchParams.append("include[]", "defaults");
-    verificationUrl.searchParams.append("include[]", "configuration.merchant");
+    verificationUrl.searchParams.append("include[0]", "defaults");
+    verificationUrl.searchParams.append("include[1]", "configuration.merchant");
 
     const verification = await fetch(verificationUrl.toString(), {
       method: "GET",

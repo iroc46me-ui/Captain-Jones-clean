@@ -105,8 +105,8 @@ if (ownerRows.length === 0) {
         `https://api.stripe.com/v2/core/accounts/${encodeURIComponent(accountId)}`
       );
 
-      url.searchParams.append("include[]", "defaults");
-      url.searchParams.append("include[]", "configuration.merchant");
+      url.searchParams.append("include[0]", "defaults");
+      url.searchParams.append("include[1]", "configuration.merchant");
 
       const verification = await fetch(url.toString(), {
         method: "GET",
