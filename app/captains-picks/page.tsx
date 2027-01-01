@@ -1,12 +1,13 @@
 
 export default function CaptainsPicksPage() {
   return (
-    <main
-      className="relative min-h-screen bg-slate-950 bg-cover bg-center bg-no-repeat text-white"
-      style={{
-        backgroundImage: "url('/land-and-sea.png?v=2')",
-      }}
-    >
+    <main className="relative min-h-screen bg-slate-950 text-white">
+      <div
+        className="bg-cover bg-bottom bg-no-repeat md:bg-center"
+        style={{
+          backgroundImage: "url('/land-and-sea.png?v=2')",
+        }}
+      >
       <div className="mx-auto flex min-h-screen w-full max-w-6xl flex-col px-4 pb-8 pt-8 sm:px-8 md:pt-12">
         {/* Title over the harbor artwork */}
         <header className="land-sea-reveal mx-auto w-full text-center text-white [text-shadow:0_2px_5px_rgba(0,0,0,0.95)]">
@@ -42,6 +43,7 @@ export default function CaptainsPicksPage() {
         >
           Explore &amp; Share Your Story &#8595;
         </a>
+      </div>
       </div>
           <section id="explore-our-world" className="bg-[#071116] px-4 py-12 text-white sm:px-8 sm:py-16">
         <div className="mx-auto max-w-6xl">
