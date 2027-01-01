@@ -320,9 +320,7 @@ export default function Marketplace() {
             <TreasureCard
               key={`${item.slug}-${index}`}
               item={item}
-              featured={
-                item.title === "Desert Nugget Digger"
-              }
+              featured={false}
             />
           ))}
         </div>

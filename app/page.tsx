@@ -1441,10 +1441,7 @@ export default function Home() {
       
       <Hero />
       
-      <Marketplace />
-      <ListingDetails />
-      <SellerProfiles />
-      <SellerHarbors />
+      <MarketplacePreview />
       <MessageBottles />
       <HarborRules />
       <SafeHarbor />
@@ -1454,8 +1451,6 @@ export default function Home() {
       <HarborReputation />
       <TreasureChest />
       <HarborRanks />
-      <FeaturedCaptains />
-      <IdentityAndBuild />
       <SellerInviteForm />
       <About />
       <Footer />

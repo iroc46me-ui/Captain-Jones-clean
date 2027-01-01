@@ -3,7 +3,6 @@
 
 import Link from "next/link";
 import HarborReputationScore from "../../components/HarborReputationScore";
-import { getSellerById } from "../../../lib/sellers";
 import { getHarborArtwork } from "../../../lib/harbor-artwork";
 import { useParams } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
@@ -109,7 +108,6 @@ export default function SellerStorefrontPage() {
         setSellerName(
           data.seller?.name ||
           sellerListings[0]?.seller ||
-          getSellerById(sellerId)?.name ||
           ""
         );
 

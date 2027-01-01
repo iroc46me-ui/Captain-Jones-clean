@@ -14,7 +14,6 @@ type HarborInquiry = {
   firstMessage?: string | null;
 };
 
-const SELLER_NAME = "Davey's Workshop";
 
 export default function HarborMessagesPage() {
   const [inquiries, setInquiries] = useState<HarborInquiry[]>([]);

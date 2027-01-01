@@ -168,17 +168,9 @@ export default function ListingPage() {
           }
         }
 
-        const sampleListing = sampleListings.find(
-          (item) => item.slug === slug
-        );
-
-        setListing(sampleListing || null);
+        setListing(null);
       } catch {
-        const sampleListing = sampleListings.find(
-          (item) => item.slug === slug
-        );
-
-        setListing(sampleListing || null);
+        setListing(null);
       } finally {
         setIsReady(true);
       }
