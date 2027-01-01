@@ -18,7 +18,7 @@ export default function CaptainsLogPage() {
             </h1>
 
             <p className="mt-6 max-w-xl text-lg font-medium leading-8 text-amber-100 drop-shadow-2xl sm:text-xl">
-              Davey Jones Junk-N-Treasure is being built one deck plank at a
+              Davey Jones Junk-N-Treasure continues to grow one deck plank at a
               time. We&apos;d rather build what real buyers and sellers
               actually want than guess. This is where the Harbor Crew helps
               chart our course.
@@ -77,7 +77,7 @@ export default function CaptainsLogPage() {
   <p className="mt-4 text-lg leading-8 text-white drop-shadow-xl">
     Found a broken button, confusing wording, a mobile problem, or
     something that simply doesn&apos;t work? Tell the Captain so we can
-    repair it before the Harbor officially opens.
+    keep the Harbor running smoothly.
   </p>
 
   <a
