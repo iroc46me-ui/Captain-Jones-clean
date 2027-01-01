@@ -45,7 +45,7 @@ export default function CaptainsPicksPage() {
         </a>
       </div>
       </div>
-          <section id="explore-our-world" className="bg-[#071116] px-4 py-12 text-white sm:px-8 sm:py-16">
+          <section id="explore-our-world" className="bg-[#071116] bg-cover bg-center bg-no-repeat px-4 py-12 text-white sm:px-8 sm:py-16" style={{ backgroundImage: "url('/land-sea-chart.webp')" }}>
         <div className="mx-auto max-w-6xl">
           <h2 className="text-center font-serif text-3xl font-bold text-amber-200 sm:text-4xl">
             Explore Our World
@@ -72,7 +72,7 @@ export default function CaptainsPicksPage() {
             ].map((category) => (
               <article
                 key={category.title}
-                className="rounded-2xl border border-amber-300/30 bg-white/[0.04] p-6"
+                className="px-4 py-6"
               >
                 <h3 className="font-serif text-2xl font-bold text-amber-200">
                   {category.title}
@@ -84,7 +84,7 @@ export default function CaptainsPicksPage() {
             ))}
           </div>
 
-          <section className="mt-10 rounded-2xl border border-cyan-300/30 bg-slate-950/60 p-6 sm:p-8">
+          <section className="mt-10 px-4 py-6 sm:px-8">
             <h2 className="font-serif text-3xl font-bold text-amber-200">
               Share Your Adventure
             </h2>
