@@ -88,29 +88,28 @@ export default function CaptainsPicksPage() {
             </h2>
 
             <p className="mt-4 leading-7 text-slate-200">
-              Have an interesting discovery, a memorable journey, or a treasure
-              with a story behind it? The Captain welcomes story proposals
-              from travelers, collectors, sellers, and explorers.
+              Every treasure has a story, and every adventure offers something worth sharing.
             </p>
 
             <p className="mt-4 leading-7 text-slate-200">
-              We encourage contributors to share published stories with their
-              own communities. Relevant Harbor storefronts and treasures may
-              be featured as part of a genuine story, rather than as advertising.
+              As a privilege of being an approved Harbor seller, you are invited to share your real-life adventures, interesting discoveries, personal experiences, and the stories behind your treasures.
+            </p>
+
+            <p className="mt-4 leading-7 text-slate-200">
+              We encourage Harbor sellers to share published stories with their friends, families, and communities. Harbor storefronts and treasures may be featured within these stories, creating opportunities for discovery, connection, and mutual growth.
             </p>
 
             <p className="mt-4 leading-7 text-slate-300">
-              All proposals are submitted privately for editorial review.
-              Publication is not guaranteed. Please share only material you
-              own or have permission to use.
+              All submissions are reviewed privately by the Captain. Publication is not guaranteed and remains at the Captain&apos;s sole discretion. Please share only material you own or have permission to use.
             </p>
 
             <a
-              href="/captains-log/ideas"
+              href="/captains-log/ideas?mode=story"
               className="mt-6 inline-block rounded-full border border-cyan-300/40 bg-cyan-300/10 px-6 py-3 font-bold text-cyan-200 hover:bg-cyan-300/20"
             >
-              Propose a Story
+              Share Your Treasure Story
             </a>
+            <p className="mt-3 text-sm text-slate-300">Exclusive to approved Harbor sellers.</p>
           </section>
 
           <a
