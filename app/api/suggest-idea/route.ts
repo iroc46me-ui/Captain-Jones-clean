@@ -21,17 +21,15 @@ export async function POST(request: Request) {
         from: "Davey Jones Junk-N-Treasure <onboarding@resend.dev>",
         to: ["iroc46me@gmail.com"],
         reply_to: email,
-        subject: `Captain's Log Idea: ${title}`,
-        html: `
-          <h2>New Captain's Log Idea</h2>
+        subject: `Captain's Log Submission: ${title}`,
+        text: `New Captain's Log Submission
 
-          <p><strong>Name:</strong> ${name}</p>
-          <p><strong>Email:</strong> ${email}</p>
-          <p><strong>Idea:</strong> ${title}</p>
+Name: ${name}
+Email: ${email}
+Title: ${title}
 
-          <h3>Details</h3>
-          <p>${details}</p>
-        `,
+Details:
+${details}`,
       }),
     });
 

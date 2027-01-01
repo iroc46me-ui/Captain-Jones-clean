@@ -37,7 +37,7 @@ export default function SuggestIdeaPage() {
     setSubmitted(true);
   } catch (error) {
     console.error(error);
-    alert("Your idea could not be sent. Please try again.");
+    alert("Your submission could not be sent. Please try again.");
   }
 }
 
@@ -55,13 +55,13 @@ export default function SuggestIdeaPage() {
           </p>
 
           <h1 className="mt-4 text-4xl font-black leading-tight sm:text-5xl lg:text-6xl">
-            Suggest an Idea
+            Suggest an Idea or Story
           </h1>
 
           <p className="mt-6 max-w-3xl text-lg leading-8 text-amber-50 sm:text-xl">
             Have an idea that could make Davey Jones Junk-N-Treasure better?
             Send it to the Captain. Big ideas, small improvements, strange
-            notions, and things we haven&apos;t thought of yet are all welcome.
+            notions, and things we haven&apos;t thought of yet are all welcome. You may also propose a story for From Land &amp; Sea. Story proposals are reviewed privately and are never published automatically.
           </p>
 
           <form
@@ -109,7 +109,7 @@ export default function SuggestIdeaPage() {
                 htmlFor="title"
                 className="mb-2 block font-bold text-cyan-300"
               >
-                Name Your Idea
+                Title of Your Idea or Story
               </label>
 
               <input
@@ -118,7 +118,7 @@ export default function SuggestIdeaPage() {
                 type="text"
                 required
                 className="w-full rounded-xl border border-white/15 bg-black/40 px-4 py-3 text-white outline-none transition focus:border-cyan-300"
-                placeholder="Example: Treasure alerts for nearby items"
+                placeholder="Enter a title for your idea or story"
               />
             </div>
 
@@ -136,7 +136,7 @@ export default function SuggestIdeaPage() {
                 required
                 rows={7}
                 className="w-full resize-y rounded-xl border border-white/15 bg-black/40 px-4 py-3 text-white outline-none transition focus:border-cyan-300"
-                placeholder="What should we build, change, improve, or add?"
+                placeholder="Describe your idea or story proposal. For stories, include the subject and relevant From Land & Sea category."
               />
             </div>
 
@@ -144,13 +144,13 @@ export default function SuggestIdeaPage() {
               type="submit"
               className="rounded-full border border-cyan-300/60 bg-cyan-300 px-8 py-3 font-bold text-slate-950 transition hover:-translate-y-0.5 hover:bg-cyan-200"
             >
-              Log My Idea
+              Send to the Captain
             </button>
 
             {submitted && (
               <p className="text-lg font-semibold text-amber-300">
-                Your idea has been entered in the Captain&apos;s Log.
-                Thank you for helping shape the Harbor.
+                Your submission has been sent privately to the Captain.
+                Thank you for contributing to the Harbor.
               </p>
             )}
           </form>

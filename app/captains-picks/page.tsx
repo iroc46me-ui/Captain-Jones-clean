@@ -1,4 +1,4 @@
-﻿
+
 export default function CaptainsPicksPage() {
   return (
     <main
@@ -28,15 +28,11 @@ export default function CaptainsPicksPage() {
 
         <section className="land-sea-reveal mx-auto w-full max-w-3xl px-2 py-4 text-center [text-shadow:0_2px_6px_rgba(0,0,0,1)]">
           <h2 className="text-2xl font-black text-amber-300 sm:text-3xl">
-            Discoveries from around the Harbor
+            Stories, Discoveries &amp; Shared Adventures
           </h2>
 
           <p className="mt-4 text-base font-semibold leading-7 text-white sm:text-lg sm:leading-8">
-            A changing mix of treasures from different sellers and
-            categories will appear here — old, new, handmade, useful,
-            unusual, and everything in between. Not ranked, not
-            hand-picked favorites — just interesting things worth a
-            closer look.
+            Every journey has a story. Every discovery has a history. Explore the people, places, and treasures that make life an adventure.
           </p>
         </section>
 
@@ -47,6 +43,84 @@ export default function CaptainsPicksPage() {
           ← Return to Harbor
         </a>
       </div>
+          <section className="bg-[#071116] px-4 py-12 text-white sm:px-8 sm:py-16">
+        <div className="mx-auto max-w-6xl">
+          <h2 className="text-center font-serif text-3xl font-bold text-amber-200 sm:text-4xl">
+            Explore Our World
+          </h2>
+
+          <div className="mt-8 grid gap-5 sm:grid-cols-2">
+            {[
+              {
+                title: "The Landlubber's Trail",
+                description: "RV journeys, camping, open roads, and unexpected roadside discoveries.",
+              },
+              {
+                title: "Beyond the Beaten Path",
+                description: "Gold prospecting, mining towns, forgotten places, and exploration.",
+              },
+              {
+                title: "Every Treasure Has a Story",
+                description: "Collectibles, antiques, useful old tools, restoration, and the history behind our discoveries.",
+              },
+              {
+                title: "From the Seven Seas",
+                description: "Fishing, coastal adventures, maritime history, and discoveries from the water.",
+              },
+            ].map((category) => (
+              <article
+                key={category.title}
+                className="rounded-2xl border border-amber-300/30 bg-white/[0.04] p-6"
+              >
+                <h3 className="font-serif text-2xl font-bold text-amber-200">
+                  {category.title}
+                </h3>
+                <p className="mt-3 leading-7 text-slate-200">
+                  {category.description}
+                </p>
+              </article>
+            ))}
+          </div>
+
+          <section className="mt-10 rounded-2xl border border-cyan-300/30 bg-slate-950/60 p-6 sm:p-8">
+            <h2 className="font-serif text-3xl font-bold text-amber-200">
+              Share Your Adventure
+            </h2>
+
+            <p className="mt-4 leading-7 text-slate-200">
+              Have an interesting discovery, a memorable journey, or a treasure
+              with a story behind it? The Captain welcomes story proposals
+              from travelers, collectors, sellers, and explorers.
+            </p>
+
+            <p className="mt-4 leading-7 text-slate-200">
+              We encourage contributors to share published stories with their
+              own communities. Relevant Harbor storefronts and treasures may
+              be featured as part of a genuine story, rather than as advertising.
+            </p>
+
+            <p className="mt-4 leading-7 text-slate-300">
+              All proposals are submitted privately for editorial review.
+              Publication is not guaranteed. Please share only material you
+              own or have permission to use.
+            </p>
+
+            <a
+              href="/captains-log/ideas"
+              className="mt-6 inline-block rounded-full border border-cyan-300/40 bg-cyan-300/10 px-6 py-3 font-bold text-cyan-200 hover:bg-cyan-300/20"
+            >
+              Propose a Story
+            </a>
+          </section>
+
+          <a
+            href="/"
+            className="mt-8 inline-block rounded-full border border-amber-300/40 px-6 py-3 font-bold text-amber-200"
+          >
+            Return to Harbor
+          </a>
+        </div>
+      </section>
     </main>
   );
 }
