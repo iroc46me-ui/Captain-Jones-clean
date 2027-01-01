@@ -37,13 +37,13 @@ export default function CaptainsPicksPage() {
         </section>
 
         <a
-          href="/"
+          href="#explore-our-world"
           className="mx-auto mt-5 w-fit rounded-full border border-amber-300/50 bg-slate-950/60 px-6 py-3 font-bold text-amber-200 transition hover:bg-amber-300 hover:text-black"
         >
-          ← Return to Harbor
+          Explore &amp; Share Your Story &#8595;
         </a>
       </div>
-          <section className="bg-[#071116] px-4 py-12 text-white sm:px-8 sm:py-16">
+          <section id="explore-our-world" className="bg-[#071116] px-4 py-12 text-white sm:px-8 sm:py-16">
         <div className="mx-auto max-w-6xl">
           <h2 className="text-center font-serif text-3xl font-bold text-amber-200 sm:text-4xl">
             Explore Our World
